@@ -93,7 +93,6 @@ function IPhoneModel({ scrollYProgress }: IPhoneModelProps) {
   const stickerHelmet = useTransparentTexture('/images/stickers/helmet.jpg');
   const stickerBoots = useTransparentTexture('/images/stickers/boots.jpg');
   const stickerSkis = useTexture('/images/stickers/skis.png');
-  const stickerPoles = useTexture('/images/stickers/poles.png');
   const stickerGoggles = useTexture('/images/stickers/goggles.png');
 
   const screenBounds = useMemo(() => {
