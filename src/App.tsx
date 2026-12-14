@@ -12,10 +12,16 @@ export default function App() {
   const [mount3D, setMount3D] = useState(false);
 
   useEffect(() => {
-    // Defer heavy WebGL iPhone mount until after the loader finishes so loader runs at smooth 60fps
-    const timer = window.setTimeout(() => setMount3D(true), 3900);
-    return () => window.clearTimeout(timer);
-  }, []);
+    // Defer heavy WebGL iPhone mount until both loader AND hero entrance finish (or user scrolls)
+    const timer = window.setTimeout(() => setMount3D(true), 7000);
+    const unsub = scrollYProgress.on('change', (v) => {
+      if (v > 0.02) setMount3D(true);
+    });
+    return () => {
+      window.clearTimeout(timer);
+      unsub();
+    };
+  }, [scrollYProgress]);
 
   const phoneOpacity = useTransform(scrollYProgress, (v) => {
     if (v <= 0.24) return 0;

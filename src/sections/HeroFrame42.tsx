@@ -190,7 +190,7 @@ export function HeroFrame42({ scrollYProgress }: HeroFrame42Props) {
             >
             <motion.div
               className="absolute inset-[-6.2%_-1.14%]"
-              initial={{ x: 180, filter: 'blur(20px)', opacity: 0 }}
+              initial={{ x: 140, filter: 'blur(10px)', opacity: 0 }}
               animate={{ x: 0, filter: 'blur(0px)', opacity: 1 }}
               transition={{
                 duration: 1.25,
@@ -224,7 +224,7 @@ export function HeroFrame42({ scrollYProgress }: HeroFrame42Props) {
             >
             <motion.div
               className="absolute inset-[-7.92%_-1.71%]"
-              initial={{ x: -180, filter: 'blur(20px)', opacity: 0 }}
+              initial={{ x: -140, filter: 'blur(10px)', opacity: 0 }}
               animate={{ x: 0, filter: 'blur(0px)', opacity: 1 }}
               transition={{
                 duration: 1.25,
@@ -258,7 +258,7 @@ export function HeroFrame42({ scrollYProgress }: HeroFrame42Props) {
             >
             <motion.div
               className="absolute inset-[-8.27%_-0.9%]"
-              initial={{ y: 140, filter: 'blur(20px)', opacity: 0 }}
+              initial={{ y: 110, filter: 'blur(10px)', opacity: 0 }}
               animate={{ y: 0, filter: 'blur(0px)', opacity: 1 }}
               transition={{
                 duration: 1.25,
@@ -294,7 +294,7 @@ export function HeroFrame42({ scrollYProgress }: HeroFrame42Props) {
             data-node-id="32:896"
             data-name="magnific_lJu7NzJgv9 1"
             style={{ x: personX, y: personY, willChange: 'transform, filter' }}
-            initial={{ scale: 2.6, filter: 'blur(28px)', opacity: 0 }}
+            initial={{ scale: 2.1, filter: 'blur(12px)', opacity: 0 }}
             animate={{ scale: 1, filter: 'blur(0px)', opacity: 1 }}
             transition={{
               duration: 1.6,
