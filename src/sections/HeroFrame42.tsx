@@ -137,7 +137,7 @@ export function HeroFrame42({ scrollYProgress }: HeroFrame42Props) {
     >
       {/* Full-width Plastic Textures alternating every 0.5s like frames (above texts, below snowboarder) */}
       <div
-        className="pointer-events-none absolute inset-0 z-10 h-full w-full mix-blend-multiply"
+        className="pointer-events-none absolute inset-0 z-10 h-full w-full opacity-50 mix-blend-multiply"
         data-node-id="33:1001"
         data-name="Plastic Texture Rectangle (10) 1"
       >
