@@ -22,3 +22,21 @@
     scroll-behavior: auto;
   }
 }
+
+@keyframes frame-toggle-a {
+  0%, 49.999% {
+    opacity: 1;
+  }
+  50%, 100% {
+    opacity: 0;
+  }
+}
+
+@keyframes frame-toggle-b {
+  0%, 49.999% {
+    opacity: 0;
+  }
+  50%, 100% {
+    opacity: 1;
+  }
+}

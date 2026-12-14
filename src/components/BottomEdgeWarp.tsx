@@ -1,24 +1,6 @@
-import { useEffect, useState } from 'react';
-
 export function BottomEdgeWarp() {
-  const [scrolling, setScrolling] = useState(false);
-
-  useEffect(() => {
-    let timeoutId = 0;
-    const onScroll = () => {
-      setScrolling(true);
-      window.clearTimeout(timeoutId);
-      timeoutId = window.setTimeout(() => setScrolling(false), 200);
-    };
-
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => {
-      window.clearTimeout(timeoutId);
-      window.removeEventListener('scroll', onScroll);
-    };
-  }, []);
-
-  const dispScale = scrolling ? 44 : 28;
+  // Static displacement scale prevents Chromium from recompiling the 12-stage SVG filter on scroll start/stop
+  const dispScale = 34;
 
   return (
     <>
@@ -29,25 +11,19 @@ export function BottomEdgeWarp() {
         xmlns="http://www.w3.org/2000/svg"
       >
         <defs>
-          <linearGradient id="lens-grad-y" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="rgb(128,128,128)" />
-            <stop offset="45%" stopColor="rgb(128,170,128)" />
-            <stop offset="100%" stopColor="rgb(128,255,128)" />
-          </linearGradient>
-
           <filter
             id="bottom-refraction"
-            x="-10%"
-            y="-10%"
-            width="120%"
-            height="120%"
+            x="-5%"
+            y="-5%"
+            width="110%"
+            height="110%"
             colorInterpolationFilters="sRGB"
           >
-            {/* Cylindrical vertical lens displacement map */}
+            {/* Cylindrical vertical lens displacement map (1 octave = 2x faster, identical after blur) */}
             <feTurbulence
               type="fractalNoise"
               baseFrequency="0.008 0.035"
-              numOctaves="2"
+              numOctaves="1"
               seed="3"
               result="noise"
             />
@@ -125,17 +101,17 @@ export function BottomEdgeWarp() {
           }}
         />
 
-        {/* Step 2: feathered optical refraction & chromatic aberration */}
+        {/* Step 2: feathered optical refraction & chromatic aberration (scoped to bottom h-32 where visible) */}
         <div
-          className="absolute inset-0"
+          className="absolute inset-x-0 bottom-0 h-32"
           style={{
             backdropFilter: 'url(#bottom-refraction) blur(6px) saturate(150%)',
             WebkitBackdropFilter:
               'url(#bottom-refraction) blur(6px) saturate(150%)',
             maskImage:
-              'linear-gradient(to bottom, transparent 0%, transparent 42%, rgba(0,0,0,0.35) 68%, black 100%)',
+              'linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.35) 45%, black 100%)',
             WebkitMaskImage:
-              'linear-gradient(to bottom, transparent 0%, transparent 42%, rgba(0,0,0,0.35) 68%, black 100%)',
+              'linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.35) 45%, black 100%)',
           }}
         />
 

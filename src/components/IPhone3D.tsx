@@ -2,8 +2,8 @@ import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import {
   Center,
-  ContactShadows,
   Environment,
+  Lightformer,
   PresentationControls,
   useGLTF,
   useTexture,
@@ -26,12 +26,14 @@ function useTransparentTexture(src: string) {
     img.src = src;
     img.onload = () => {
       if (!active) return;
+      const maxDim = 512;
+      const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
       const canvas = document.createElement('canvas');
-      canvas.width = img.width;
-      canvas.height = img.height;
+      canvas.width = Math.max(1, Math.round(img.width * scale));
+      canvas.height = Math.max(1, Math.round(img.height * scale));
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
-      ctx.drawImage(img, 0, 0);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
       const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
       const d = imageData.data;
       // Remove solid black background from JPEG stickers
@@ -81,14 +83,48 @@ const DRAW_FRAGMENT_SHADER = `
   }
 `;
 
+const SCREEN_SLIDE_FRAGMENT_SHADER = `
+  uniform sampler2D uMapBase;
+  uniform sampler2D uMapQr;
+  uniform sampler2D uMapRefund;
+  uniform sampler2D uMapBooking;
+  uniform float uSlide;
+  uniform float uSlide2;
+  uniform float uSlide3;
+  varying vec2 vUv;
+
+  void main() {
+    vec4 baseCol = texture2D(uMapBase, vUv);
+    vec4 qrCol = texture2D(uMapQr, vUv);
+    vec4 refundCol = texture2D(uMapRefund, vUv);
+    vec4 bookingCol = texture2D(uMapBooking, vUv);
+    float t1 = smoothstep(0.0, 1.0, uSlide);
+    float t2 = smoothstep(0.0, 1.0, uSlide2);
+    float t3 = smoothstep(0.0, 1.0, uSlide3);
+    vec4 step1 = mix(baseCol, qrCol, t1);
+    vec4 step2 = mix(step1, refundCol, t2);
+    gl_FragColor = mix(step2, bookingCol, t3);
+    #include <colorspace_fragment>
+  }
+`;
+
 function IPhoneModel({ scrollYProgress }: IPhoneModelProps) {
   const groupRef = useRef<Group>(null);
+  const graffitiGroupRef = useRef<Group>(null);
+  const sideLeftRef = useRef<THREE.Mesh>(null);
+  const sideRightRef = useRef<THREE.Mesh>(null);
   const stickerRefs = useRef<(Group | null)[]>([]);
+  const stickerMatsCache = useRef<THREE.Material[][]>([]);
   const { scene } = useGLTF('/models/iphone.glb');
   const screenTexture = useTexture('/images/iphone-screen.jpg');
+  const screenQrTexture = useTexture('/images/iphone-screen-qr.png');
+  const screenRefundTexture = useTexture('/images/iphone-screen-refund.jpg');
+  const screenBookingTexture = useTexture('/images/iphone-screen-booking.png');
   const graffitiTexture = useTexture('/images/iphone-graffiti.png');
   const sideLineLeft = useTexture('/images/side-line-left.png');
   const sideLineRight = useTexture('/images/side-line-right.png');
+  const sideLineLeft2 = useTexture('/images/side-line-left-2.png');
+  const sideLineRight2 = useTexture('/images/side-line-right-2.png');
 
   const stickerHelmet = useTransparentTexture('/images/stickers/helmet.jpg');
   const stickerBoots = useTransparentTexture('/images/stickers/boots.jpg');
@@ -133,6 +169,25 @@ function IPhoneModel({ scrollYProgress }: IPhoneModelProps) {
     geom.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
     return geom;
   }, [screenBounds]);
+
+  const screenMat = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        vertexShader: DRAW_VERTEX_SHADER,
+        fragmentShader: SCREEN_SLIDE_FRAGMENT_SHADER,
+        uniforms: {
+          uMapBase: { value: screenTexture },
+          uMapQr: { value: screenQrTexture },
+          uMapRefund: { value: screenRefundTexture },
+          uMapBooking: { value: screenBookingTexture },
+          uSlide: { value: 0 },
+          uSlide2: { value: 0 },
+          uSlide3: { value: 0 },
+        },
+        toneMapped: false,
+      }),
+    [screenTexture, screenQrTexture, screenRefundTexture, screenBookingTexture]
+  );
 
   const graffitiMat = useMemo(
     () =>
@@ -187,6 +242,12 @@ function IPhoneModel({ scrollYProgress }: IPhoneModelProps) {
   useEffect(() => {
     screenTexture.colorSpace = THREE.SRGBColorSpace;
     screenTexture.needsUpdate = true;
+    screenQrTexture.colorSpace = THREE.SRGBColorSpace;
+    screenQrTexture.needsUpdate = true;
+    screenRefundTexture.colorSpace = THREE.SRGBColorSpace;
+    screenRefundTexture.needsUpdate = true;
+    screenBookingTexture.colorSpace = THREE.SRGBColorSpace;
+    screenBookingTexture.needsUpdate = true;
     graffitiTexture.colorSpace = THREE.SRGBColorSpace;
     graffitiTexture.needsUpdate = true;
     sideLineLeft.colorSpace = THREE.SRGBColorSpace;
@@ -215,10 +276,10 @@ function IPhoneModel({ scrollYProgress }: IPhoneModelProps) {
 
   const stickerLayout = useMemo(
     () => [
-      { tex: stickerBoots, pos: [0.052, 0.036, screenBounds.minZ - 0.004], rot: -0.15, width: 0.026, dx: 0.005, dy: 0.007, speed: 0.028, rotFactor: 0.08, phase: 0.0, start: 0.56 },
-      { tex: stickerSkis, pos: [-0.044, 0.068, screenBounds.minZ - 0.005], rot: -0.82, width: 0.046, dx: -0.0085, dy: 0.0055, speed: 0.042, rotFactor: -0.1, phase: 1.4, start: 0.62 },
-      { tex: stickerGoggles, pos: [-0.042, -0.048, screenBounds.minZ - 0.005], rot: 0.08, width: 0.042, dx: 0.007, dy: -0.006, speed: 0.034, rotFactor: 0.06, phase: 2.8, start: 0.68 },
-      { tex: stickerHelmet, pos: [0.048, -0.072, screenBounds.minZ - 0.004], rot: 0.14, width: 0.028, dx: -0.006, dy: -0.0075, speed: 0.024, rotFactor: -0.09, phase: 4.1, start: 0.74 },
+      { tex: stickerBoots, pos: [0.052, 0.036, screenBounds.minZ - 0.004], rot: -0.15, width: 0.026, dx: 0.005, dy: 0.007, speed: 0.028, rotFactor: 0.08, phase: 0.0, start: 0.34, fadeOutStart: 0.63 },
+      { tex: stickerSkis, pos: [-0.044, 0.068, screenBounds.minZ - 0.005], rot: -0.82, width: 0.046, dx: -0.0085, dy: 0.0055, speed: 0.042, rotFactor: -0.1, phase: 1.4, start: 0.38, fadeOutStart: 0.56 },
+      { tex: stickerGoggles, pos: [-0.042, -0.048, screenBounds.minZ - 0.005], rot: 0.08, width: 0.042, dx: 0.007, dy: -0.006, speed: 0.034, rotFactor: 0.06, phase: 2.8, start: 0.42, fadeOutStart: 0.67 },
+      { tex: stickerHelmet, pos: [0.048, -0.072, screenBounds.minZ - 0.004], rot: 0.14, width: 0.028, dx: -0.006, dy: -0.0075, speed: 0.024, rotFactor: -0.09, phase: 4.1, start: 0.46, fadeOutStart: 0.595 },
     ],
     [stickerBoots, stickerSkis, stickerGoggles, stickerHelmet, screenBounds.minZ]
   );
@@ -226,13 +287,12 @@ function IPhoneModel({ scrollYProgress }: IPhoneModelProps) {
   useFrame((state) => {
     if (!groupRef.current) return;
     const t = state.clock.elapsedTime;
-    groupRef.current.position.y = Math.sin(t * 1.2) * 0.06;
 
     if (scrollYProgress) {
       const p = scrollYProgress.get();
 
-      // Rotate phone from back (0) to front screen (Math.PI - 0.35)
-      const norm = Math.min(1, Math.max(0, (p - 0.45) / 0.43));
+      // Rotate phone from back (0) to front screen (Math.PI - 0.35) during [0.26..0.54]
+      const norm = Math.min(1, Math.max(0, (p - 0.26) / 0.28));
       const eased = 1 - Math.pow(1 - norm, 3);
       const targetRotY = eased * (Math.PI - 0.35);
       groupRef.current.rotation.y = THREE.MathUtils.lerp(
@@ -241,23 +301,112 @@ function IPhoneModel({ scrollYProgress }: IPhoneModelProps) {
         0.12
       );
 
-      // Drawing reveal for graffiti & side lines as user scrolls into block 2
-      const drawTarget = Math.min(1, Math.max(0, (p - 0.32) / 0.28));
+      // Block 3 Step 1 (Figma 93:211): enlarge phone & shift right + slightly down [0.56..0.65]
+      const b3Step1 = Math.min(1, Math.max(0, (p - 0.56) / 0.09));
+      const b3Step1Eased = 1 - Math.pow(1 - b3Step1, 3);
+
+      // Block 3 Step 2 (Figma 94:234): pan phone left & up together with Ribbon 1 [0.71..0.78]
+      const b3Step2 = Math.min(1, Math.max(0, (p - 0.71) / 0.07));
+      const b3Step2Eased =
+        b3Step2 < 0.5
+          ? 4 * b3Step2 * b3Step2 * b3Step2
+          : 1 - Math.pow(-2 * b3Step2 + 2, 3) / 2;
+
+      // Block 3 Step 3 (Figma 95:250): pan phone right & up together with Ribbons 1 & 2 [0.85..0.91]
+      const b3Step3 = Math.min(1, Math.max(0, (p - 0.85) / 0.06));
+      const b3Step3Eased =
+        b3Step3 < 0.5
+          ? 4 * b3Step3 * b3Step3 * b3Step3
+          : 1 - Math.pow(-2 * b3Step3 + 2, 3) / 2;
+
+      const targetScale = 1 + b3Step1Eased * 0.42;
+      const targetX =
+        b3Step1Eased * 1.42 - b3Step2Eased * 2.15 + b3Step3Eased * 1.88;
+      const bobY = Math.sin(t * 1.2) * (0.06 - b3Step1Eased * 0.02);
+      const targetY =
+        -b3Step1Eased * 0.92 + b3Step2Eased * 0.64 + b3Step3Eased * 1.52 + bobY;
+
+      groupRef.current.scale.setScalar(
+        THREE.MathUtils.lerp(groupRef.current.scale.x, targetScale, 0.1)
+      );
+      groupRef.current.position.x = THREE.MathUtils.lerp(
+        groupRef.current.position.x,
+        targetX,
+        0.1
+      );
+      groupRef.current.position.y = THREE.MathUtils.lerp(
+        groupRef.current.position.y,
+        targetY,
+        0.1
+      );
+
+      // Crossfade QR-code screen when Ribbon 1 appears [0.58..0.67]
+      const qrNorm = Math.min(1, Math.max(0, (p - 0.58) / 0.09));
+      const qrEased = 1 - Math.pow(1 - qrNorm, 3);
+      screenMat.uniforms.uSlide.value = THREE.MathUtils.lerp(
+        screenMat.uniforms.uSlide.value,
+        qrEased,
+        0.12
+      );
+
+      // Crossfade Refund screen when Ribbon 2 appears [0.74..0.82]
+      const refundNorm = Math.min(1, Math.max(0, (p - 0.74) / 0.08));
+      const refundEased = 1 - Math.pow(1 - refundNorm, 3);
+      screenMat.uniforms.uSlide2.value = THREE.MathUtils.lerp(
+        screenMat.uniforms.uSlide2.value,
+        refundEased,
+        0.12
+      );
+
+      // Crossfade Booking details screen when Ribbon 3 appears [0.88..0.96]
+      const bookingNorm = Math.min(1, Math.max(0, (p - 0.88) / 0.08));
+      const bookingEased = 1 - Math.pow(1 - bookingNorm, 3);
+      screenMat.uniforms.uSlide3.value = THREE.MathUtils.lerp(
+        screenMat.uniforms.uSlide3.value,
+        bookingEased,
+        0.12
+      );
+
+      // Drawing reveal for graffiti & side lines in block 2, then hide side lines in block 3 (p > 0.60)
+      const drawIn = Math.min(1, Math.max(0, (p - 0.18) / 0.18));
+      const hideOut = 1 - Math.min(1, Math.max(0, (p - 0.6) / 0.1));
+      const lineTarget = drawIn * hideOut;
+
       graffitiMat.uniforms.uProgress.value = THREE.MathUtils.lerp(
         graffitiMat.uniforms.uProgress.value,
-        drawTarget,
+        drawIn,
         0.1
       );
       sideLineLeftMat.uniforms.uProgress.value = THREE.MathUtils.lerp(
         sideLineLeftMat.uniforms.uProgress.value,
-        drawTarget,
-        0.09
+        lineTarget,
+        0.1
       );
       sideLineRightMat.uniforms.uProgress.value = THREE.MathUtils.lerp(
         sideLineRightMat.uniforms.uProgress.value,
-        drawTarget,
-        0.09
+        lineTarget,
+        0.1
       );
+
+      // Cull back-facing graffiti once phone has rotated to front, and cull side lines when hidden
+      if (graffitiGroupRef.current) {
+        graffitiGroupRef.current.visible = groupRef.current.rotation.y < 1.75;
+      }
+      const linesVisible = sideLineLeftMat.uniforms.uProgress.value > 0.005;
+      if (sideLeftRef.current) sideLeftRef.current.visible = linesVisible;
+      if (sideRightRef.current) sideRightRef.current.visible = linesVisible;
+
+      // Alternate side lines every 0.2s once drawing finishes
+      if (sideLineLeftMat.uniforms.uProgress.value >= 0.96) {
+        const frame = Math.floor(t / 0.2) % 2;
+        sideLineLeftMat.uniforms.uMap.value =
+          frame === 0 ? sideLineLeft : sideLineLeft2;
+        sideLineRightMat.uniforms.uMap.value =
+          frame === 0 ? sideLineRight : sideLineRight2;
+      } else {
+        sideLineLeftMat.uniforms.uMap.value = sideLineLeft;
+        sideLineRightMat.uniforms.uMap.value = sideLineRight;
+      }
     } else {
       groupRef.current.rotation.y = Math.sin(t * 0.45) * 0.22;
       graffitiMat.uniforms.uProgress.value = 1;
@@ -274,8 +423,15 @@ function IPhoneModel({ scrollYProgress }: IPhoneModelProps) {
       const g = stickerRefs.current[idx];
       if (!g) return;
 
-      const reveal = Math.min(1, Math.max(0, (p - st.start) / 0.14));
+      const revealIn = Math.min(1, Math.max(0, (p - st.start) / 0.12));
+      const fadeOutInBlock3 =
+        1 - Math.min(1, Math.max(0, (p - st.fadeOutStart) / 0.06));
+      const reveal = revealIn * fadeOutInBlock3;
       const easedReveal = 1 - Math.pow(1 - reveal, 3);
+
+      const isVisible = easedReveal > 0.004;
+      g.visible = isVisible;
+      if (!isVisible) return;
 
       const floatX = Math.sin(t * 0.9 + st.phase) * 0.0014;
       const floatY = Math.cos(t * 1.1 + st.phase) * 0.0016;
@@ -289,16 +445,21 @@ function IPhoneModel({ scrollYProgress }: IPhoneModelProps) {
       g.rotation.z = THREE.MathUtils.lerp(g.rotation.z, targetRotZ, st.speed);
       g.scale.setScalar(THREE.MathUtils.lerp(g.scale.x, targetScale, 0.08));
 
-      g.traverse((child) => {
-        const mesh = child as THREE.Mesh;
-        if (mesh.isMesh && mesh.material && 'opacity' in mesh.material) {
-          (mesh.material as THREE.Material).opacity = THREE.MathUtils.lerp(
-            (mesh.material as THREE.Material).opacity,
-            easedReveal,
-            0.08
-          );
-        }
-      });
+      // Cache child materials once per sticker group instead of g.traverse() every frame
+      let mats = stickerMatsCache.current[idx];
+      if (!mats || mats.length === 0) {
+        mats = [];
+        g.traverse((child) => {
+          const mesh = child as THREE.Mesh;
+          if (mesh.isMesh && mesh.material && 'opacity' in mesh.material) {
+            mats.push(mesh.material as THREE.Material);
+          }
+        });
+        stickerMatsCache.current[idx] = mats;
+      }
+      for (let m = 0; m < mats.length; m++) {
+        mats[m].opacity = THREE.MathUtils.lerp(mats[m].opacity, easedReveal, 0.08);
+      }
     });
   });
 
@@ -317,35 +478,38 @@ function IPhoneModel({ scrollYProgress }: IPhoneModelProps) {
             ]}
             rotation={[0, Math.PI, 0]}
           >
-            <meshBasicMaterial map={screenTexture} toneMapped={false} />
+            <primitive object={screenMat} attach="material" />
           </mesh>
 
           {/* Chaotic graffiti decals spaced cleanly across the back of the iPhone */}
-          {[
-            { pos: [0.005, 0.036, 0.0007], rot: -0.18, scale: 0.78 },
-            { pos: [0.004, -0.014, 0.0008], rot: 0.22, scale: 0.84 },
-            { pos: [0.006, -0.064, 0.0009], rot: -0.14, scale: 0.78 },
-          ].map((decal, idx) => (
-            <mesh
-              key={idx}
-              position={[
-                screenBounds.center.x + decal.pos[0],
-                screenBounds.center.y + decal.pos[1],
-                screenBounds.maxZ + decal.pos[2],
-              ]}
-              rotation={[0, 0, decal.rot]}
-            >
-              <planeGeometry
-                args={[
-                  screenBounds.size.x * decal.scale,
-                  screenBounds.size.x * decal.scale * 0.66,
+          <group ref={graffitiGroupRef}>
+            {[
+              { pos: [0.005, 0.036, 0.0007], rot: -0.18, scale: 0.78 },
+              { pos: [0.004, -0.014, 0.0008], rot: 0.22, scale: 0.84 },
+              { pos: [0.006, -0.064, 0.0009], rot: -0.14, scale: 0.78 },
+            ].map((decal, idx) => (
+              <mesh
+                key={idx}
+                position={[
+                  screenBounds.center.x + decal.pos[0],
+                  screenBounds.center.y + decal.pos[1],
+                  screenBounds.maxZ + decal.pos[2],
                 ]}
-              />
-              <primitive object={graffitiMat} attach="material" />
-            </mesh>
-          ))}
+                rotation={[0, 0, decal.rot]}
+              >
+                <planeGeometry
+                  args={[
+                    screenBounds.size.x * decal.scale,
+                    screenBounds.size.x * decal.scale * 0.66,
+                  ]}
+                />
+                <primitive object={graffitiMat} attach="material" />
+              </mesh>
+            ))}
+          </group>
           {/* Uploaded sketchy blue lines floating very close to both sides of the phone */}
           <mesh
+            ref={sideLeftRef}
             position={[
               screenBounds.center.x - screenBounds.size.x * 0.57,
               screenBounds.center.y,
@@ -359,6 +523,7 @@ function IPhoneModel({ scrollYProgress }: IPhoneModelProps) {
           </mesh>
 
           <mesh
+            ref={sideRightRef}
             position={[
               screenBounds.center.x + screenBounds.size.x * 0.57,
               screenBounds.center.y,
@@ -432,15 +597,55 @@ function IPhoneModel({ scrollYProgress }: IPhoneModelProps) {
 }
 
 useGLTF.preload('/models/iphone.glb');
+useTexture.preload([
+  '/images/iphone-screen.jpg',
+  '/images/iphone-screen-qr.png',
+  '/images/iphone-screen-refund.jpg',
+  '/images/iphone-screen-booking.png',
+  '/images/iphone-graffiti.png',
+  '/images/side-line-left.png',
+  '/images/side-line-right.png',
+  '/images/side-line-left-2.png',
+  '/images/side-line-right-2.png',
+  '/images/stickers/skis.png',
+  '/images/stickers/goggles.png',
+]);
 
 interface IPhone3DProps {
   scrollYProgress?: MotionValue<number>;
 }
 
 export function IPhone3D({ scrollYProgress }: IPhone3DProps) {
+  const [canvasActive, setCanvasActive] = useState(true);
+
+  useEffect(() => {
+    if (!scrollYProgress) return;
+    // Allow 700ms initial shader/texture warmup on mount, then sleep while phone is hidden (v <= 0.11)
+    let warmed = false;
+    const warmId = window.setTimeout(() => {
+      warmed = true;
+      if (scrollYProgress.get() <= 0.11) setCanvasActive(false);
+    }, 700);
+
+    const unsub = scrollYProgress.on('change', (v) => {
+      if (!warmed) return;
+      const shouldRun = v > 0.11;
+      setCanvasActive((prev) => (prev === shouldRun ? prev : shouldRun));
+    });
+
+    return () => {
+      window.clearTimeout(warmId);
+      unsub();
+    };
+  }, [scrollYProgress]);
+
   return (
     <div className="h-screen w-full cursor-grab active:cursor-grabbing">
-      <Canvas camera={{ position: [0, 0, 6.6], fov: 42 }} dpr={[1, 2]}>
+      <Canvas
+        frameloop={canvasActive ? 'always' : 'never'}
+        camera={{ position: [0, 0, 6.6], fov: 42 }}
+        dpr={[1, 1.5]}
+      >
         <ambientLight intensity={0.95} />
         <hemisphereLight intensity={0.65} color="#ffffff" groundColor="#cbd5e1" />
         <directionalLight position={[5, 6, 5]} intensity={1.3} />
@@ -465,15 +670,40 @@ export function IPhone3D({ scrollYProgress }: IPhone3DProps) {
           </Suspense>
         </PresentationControls>
 
-        <Environment preset="city" />
-        <ContactShadows
-          position={[0, -1.9, 0]}
-          opacity={0.28}
-          scale={6}
-          blur={2.4}
-          far={4}
-          color="#007DE4"
-        />
+        {/* Instant procedural studio environment (zero external HDR download) */}
+        <Environment resolution={64} frames={1}>
+          <Lightformer
+            form="rect"
+            intensity={2.2}
+            position={[0, 5, 4]}
+            scale={[10, 4, 1]}
+            color="#ffffff"
+          />
+          <Lightformer
+            form="rect"
+            intensity={1.6}
+            position={[-6, 1, 2]}
+            rotation={[0, Math.PI / 2, 0]}
+            scale={[8, 6, 1]}
+            color="#e6f2fd"
+          />
+          <Lightformer
+            form="rect"
+            intensity={1.6}
+            position={[6, 1, 2]}
+            rotation={[0, -Math.PI / 2, 0]}
+            scale={[8, 6, 1]}
+            color="#ffffff"
+          />
+          <Lightformer
+            form="ring"
+            intensity={1.2}
+            position={[0, -4, 3]}
+            rotation={[-Math.PI / 2, 0, 0]}
+            scale={6}
+            color="#dbeafe"
+          />
+        </Environment>
       </Canvas>
     </div>
   );

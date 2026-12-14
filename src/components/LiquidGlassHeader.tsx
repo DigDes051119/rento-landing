@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
+import { LOGO_PATHS } from './LogoDrawLoader';
 import {
   GlassButtonGroup,
   GlassButtonGroupItem,
@@ -13,20 +14,26 @@ const NAV_ITEMS = [
 
 type NavValue = (typeof NAV_ITEMS)[number]['value'];
 
-export function LiquidGlassHeader() {
+interface LiquidGlassHeaderProps {
+  logoDocked: boolean;
+}
+
+export function LiquidGlassHeader({ logoDocked }: LiquidGlassHeaderProps) {
   const [active, setActive] = useState<NavValue>('home');
 
   return (
-    <motion.header
-      initial={{ opacity: 0, y: -18 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.9, delay: 3.9, ease: [0.16, 1, 0.3, 1] }}
-      className="pointer-events-none fixed inset-x-0 top-5 z-50 px-5 sm:px-8"
+    <header
+      className="pointer-events-none fixed inset-x-0 top-5 z-[65] px-5 sm:px-8"
       style={{ fontFamily: "'Guidy', system-ui, sans-serif" }}
     >
       <div className="mx-auto grid max-w-[1920px] grid-cols-[1fr_auto_1fr] items-center gap-4">
-        {/* Left corner: Navigation menu pill matching store buttons size & Liquid Glass */}
-        <div className="pointer-events-auto flex justify-start">
+        {/* Left corner: Navigation menu pill */}
+        <motion.div
+          initial={{ opacity: 0, y: -14 }}
+          animate={logoDocked ? { opacity: 1, y: 0 } : { opacity: 0, y: -14 }}
+          transition={{ duration: 0.85, delay: 0.45, ease: [0.16, 1, 0.3, 1] }}
+          className="pointer-events-auto flex justify-start"
+        >
           <div className="rounded-full border border-white/65 bg-white/65 p-1.5 shadow-[0_6px_20px_rgba(0,125,228,0.06)] backdrop-blur-lg">
             <GlassButtonGroup aria-label="Навигация" size="lg">
               {NAV_ITEMS.map((item) => {
@@ -51,25 +58,76 @@ export function LiquidGlassHeader() {
               })}
             </GlassButtonGroup>
           </div>
-        </div>
+        </motion.div>
 
-        {/* Center: Rento Logo pill */}
+        {/* Center: Rento Logo pill — logo mark lands ON TOP of the pill, then "rento" slides out */}
         <div className="pointer-events-auto flex justify-center">
           <a
             href="#top"
             aria-label="Rento"
-            className="flex h-15 items-center justify-center rounded-full border border-white/65 bg-white/65 px-7 shadow-[0_6px_20px_rgba(0,125,228,0.06)] backdrop-blur-lg"
+            className="relative flex h-15 items-center justify-center gap-2 px-6"
           >
-            <img
-              src="/images/hero-4-2/logo-group.svg"
-              alt="Rento"
-              className="h-8 w-auto -scale-y-100 select-none"
+            {/* Glass pill background sits underneath the flying logo mark */}
+            <motion.div
+              aria-hidden="true"
+              initial={{ opacity: 0, scale: 0.92 }}
+              animate={
+                logoDocked
+                  ? { opacity: 1, scale: 1 }
+                  : { opacity: 0, scale: 0.92 }
+              }
+              transition={{
+                duration: 0.65,
+                delay: 0.45,
+                ease: [0.16, 1, 0.3, 1],
+              }}
+              className="pointer-events-none absolute inset-0 -z-10 rounded-full border border-white/65 bg-white/65 shadow-[0_6px_20px_rgba(0,125,228,0.06)] backdrop-blur-lg"
             />
+
+            {logoDocked && (
+              <motion.div
+                layoutId="rento-brand-mark"
+                transition={{ duration: 1.05, ease: [0.16, 1, 0.3, 1] }}
+                className="relative z-20 h-8 w-8 shrink-0"
+              >
+                <svg
+                  viewBox="0 0 755 753"
+                  fill="none"
+                  xmlns="http://www.w3.org/2000/svg"
+                  className="block h-full w-full -scale-y-100"
+                >
+                  {LOGO_PATHS.map((d, i) => (
+                    <path key={i} d={d} fill="#007DE4" />
+                  ))}
+                </svg>
+              </motion.div>
+            )}
+            <motion.span
+              initial={{ opacity: 0, x: -14, width: 0 }}
+              animate={
+                logoDocked
+                  ? { opacity: 1, x: 0, width: 'auto' }
+                  : { opacity: 0, x: -14, width: 0 }
+              }
+              transition={{
+                duration: 0.75,
+                delay: 0.85,
+                ease: [0.16, 1, 0.3, 1],
+              }}
+              className="relative z-10 overflow-hidden whitespace-nowrap text-[22px] font-bold tracking-tight text-[#007DE4]"
+            >
+              rento
+            </motion.span>
           </a>
         </div>
 
         {/* Right corner: Store download buttons pill */}
-        <div className="pointer-events-auto flex justify-end">
+        <motion.div
+          initial={{ opacity: 0, y: -14 }}
+          animate={logoDocked ? { opacity: 1, y: 0 } : { opacity: 0, y: -14 }}
+          transition={{ duration: 0.85, delay: 0.45, ease: [0.16, 1, 0.3, 1] }}
+          className="pointer-events-auto flex justify-end"
+        >
           <div className="rounded-full border border-white/65 bg-white/65 p-1.5 shadow-[0_6px_20px_rgba(0,125,228,0.06)] backdrop-blur-lg">
             <GlassButtonGroup aria-label="Скачать приложение" size="lg">
               <GlassButtonGroup className="bg-white/95 text-slate-900 brightness-105">
@@ -109,8 +167,8 @@ export function LiquidGlassHeader() {
               </GlassButtonGroup>
             </GlassButtonGroup>
           </div>
-        </div>
+        </motion.div>
       </div>
-    </motion.header>
+    </header>
   );
 }

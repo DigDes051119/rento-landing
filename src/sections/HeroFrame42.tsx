@@ -9,7 +9,7 @@ import {
 
 const BASE_WIDTH = 1920;
 const BASE_HEIGHT = 1080;
-const HERO_START_DELAY = 3.9; // Starts right as LoaderFrame2 fades out
+const HERO_START_DELAY = 3.65; // Starts smoothly as loader backdrop dissolves and logo flies up
 
 interface HeroFrame42Props {
   scrollYProgress?: MotionValue<number>;
@@ -17,50 +17,49 @@ interface HeroFrame42Props {
 
 export function HeroFrame42({ scrollYProgress }: HeroFrame42Props) {
   const [scale, setScale] = useState(1);
-  const [activeTexture, setActiveTexture] = useState<0 | 1>(0);
   const fallbackScroll = useMotionValue(0);
   const progress = scrollYProgress ?? fallbackScroll;
 
-  // Staggered sequential scroll-out exit animations (keeping background textures)
+  // Staggered sequential scroll-out exit animations (0.01..0.20)
   const heroVisibility = useTransform(progress, (v) =>
-    v >= 0.34 ? 'hidden' : 'visible'
+    v >= 0.22 ? 'hidden' : 'visible'
   );
 
-  // 1. "склоны" exits first
-  const sklonyExitX = useTransform(progress, [0.03, 0.14], [0, -260]);
-  const sklonyExitOpacity = useTransform(progress, [0.03, 0.14], [1, 0]);
-  const sklonyExitBlur = useTransform(
-    progress,
-    [0.03, 0.14],
-    ['blur(0px)', 'blur(20px)']
-  );
+  // 1. "склоны" exits first (return 'none' at rest so GPU doesn't allocate permanent filter surfaces)
+  const sklonyExitX = useTransform(progress, [0.01, 0.08], [0, -260]);
+  const sklonyExitOpacity = useTransform(progress, [0.01, 0.08], [1, 0]);
+  const sklonyExitBlur = useTransform(progress, (v) => {
+    if (v <= 0.01) return 'none';
+    const t = Math.min(1, (v - 0.01) / 0.07);
+    return `blur(${(t * 20).toFixed(1)}px)`;
+  });
 
   // 2. "без лишней" exits second
-  const bezLishneyExitX = useTransform(progress, [0.09, 0.2], [0, 260]);
-  const bezLishneyExitOpacity = useTransform(progress, [0.09, 0.2], [1, 0]);
-  const bezLishneyExitBlur = useTransform(
-    progress,
-    [0.09, 0.2],
-    ['blur(0px)', 'blur(20px)']
-  );
+  const bezLishneyExitX = useTransform(progress, [0.05, 0.12], [0, 260]);
+  const bezLishneyExitOpacity = useTransform(progress, [0.05, 0.12], [1, 0]);
+  const bezLishneyExitBlur = useTransform(progress, (v) => {
+    if (v <= 0.05) return 'none';
+    const t = Math.min(1, (v - 0.05) / 0.07);
+    return `blur(${(t * 20).toFixed(1)}px)`;
+  });
 
   // 3. "волокиты" exits third
-  const volokityExitY = useTransform(progress, [0.15, 0.26], [0, 200]);
-  const volokityExitOpacity = useTransform(progress, [0.15, 0.26], [1, 0]);
-  const volokityExitBlur = useTransform(
-    progress,
-    [0.15, 0.26],
-    ['blur(0px)', 'blur(20px)']
-  );
+  const volokityExitY = useTransform(progress, [0.09, 0.16], [0, 200]);
+  const volokityExitOpacity = useTransform(progress, [0.09, 0.16], [1, 0]);
+  const volokityExitBlur = useTransform(progress, (v) => {
+    if (v <= 0.09) return 'none';
+    const t = Math.min(1, (v - 0.09) / 0.07);
+    return `blur(${(t * 20).toFixed(1)}px)`;
+  });
 
-  // 4. Snowboarder + blue lines + logo exit last
-  const personExitScale = useTransform(progress, [0.2, 0.32], [1, 1.5]);
-  const personExitOpacity = useTransform(progress, [0.2, 0.32], [1, 0]);
-  const personExitBlur = useTransform(
-    progress,
-    [0.2, 0.32],
-    ['blur(0px)', 'blur(24px)']
-  );
+  // 4. Snowboarder + blue lines exit last
+  const personExitScale = useTransform(progress, [0.12, 0.2], [1, 1.5]);
+  const personExitOpacity = useTransform(progress, [0.12, 0.2], [1, 0]);
+  const personExitBlur = useTransform(progress, (v) => {
+    if (v <= 0.12) return 'none';
+    const t = Math.min(1, (v - 0.12) / 0.08);
+    return `blur(${(t * 24).toFixed(1)}px)`;
+  });
 
   const rawMouseX = useMotionValue(0);
   const rawMouseY = useMotionValue(0);
@@ -77,11 +76,11 @@ export function HeroFrame42({ scrollYProgress }: HeroFrame42Props) {
   const volokityX = useTransform(smoothX, [-1, 1], [-56, 56]);
   const volokityY = useTransform(smoothY, [-1, 1], [-34, 34]);
 
-  const personX = useTransform(smoothX, [-1, 1], [-78, 78]);
-  const personY = useTransform(smoothY, [-1, 1], [-48, 48]);
+  const personX = useTransform(smoothX, [-1, 1], [-125, 125]);
+  const personY = useTransform(smoothY, [-1, 1], [-76, 76]);
 
-  const linesX = useTransform(smoothX, [-1, 1], [-94, 94]);
-  const linesY = useTransform(smoothY, [-1, 1], [-58, 58]);
+  const linesX = useTransform(smoothX, [-1, 1], [-145, 145]);
+  const linesY = useTransform(smoothY, [-1, 1], [-88, 88]);
 
   useEffect(() => {
     const updateScale = () => {
@@ -100,15 +99,18 @@ export function HeroFrame42({ scrollYProgress }: HeroFrame42Props) {
     };
 
     const tick = (time: number) => {
-      const t = time * 0.001;
-      // Subtle organic chaotic drift combined with mouse position
-      const driftX =
-        Math.sin(t * 0.65) * 0.14 + Math.cos(t * 1.17) * 0.08;
-      const driftY =
-        Math.cos(t * 0.53) * 0.14 + Math.sin(t * 0.97) * 0.08;
+      // Skip parallax work when Block 1 is completely scrolled out of view
+      if (progress.get() < 0.22) {
+        const t = time * 0.001;
+        // Subtle organic chaotic drift combined with mouse position
+        const driftX =
+          Math.sin(t * 0.65) * 0.14 + Math.cos(t * 1.17) * 0.08;
+        const driftY =
+          Math.cos(t * 0.53) * 0.14 + Math.sin(t * 0.97) * 0.08;
 
-      rawMouseX.set(pointerX + driftX);
-      rawMouseY.set(pointerY + driftY);
+        rawMouseX.set(pointerX + driftX);
+        rawMouseY.set(pointerY + driftY);
+      }
       rafId = requestAnimationFrame(tick);
     };
 
@@ -116,18 +118,14 @@ export function HeroFrame42({ scrollYProgress }: HeroFrame42Props) {
 
     updateScale();
     window.addEventListener('resize', updateScale);
-    window.addEventListener('mousemove', handleMouseMove);
-    const textureTimer = window.setInterval(() => {
-      setActiveTexture((prev) => (prev === 0 ? 1 : 0));
-    }, 500);
+    window.addEventListener('mousemove', handleMouseMove, { passive: true });
 
     return () => {
       cancelAnimationFrame(rafId);
-      window.clearInterval(textureTimer);
       window.removeEventListener('resize', updateScale);
       window.removeEventListener('mousemove', handleMouseMove);
     };
-  }, [rawMouseX, rawMouseY]);
+  }, [rawMouseX, rawMouseY, progress]);
 
   return (
     <section
@@ -135,28 +133,6 @@ export function HeroFrame42({ scrollYProgress }: HeroFrame42Props) {
       data-node-id="4:2"
       data-name="2"
     >
-      {/* Full-width Plastic Textures alternating every 0.5s like frames (above texts, below snowboarder) */}
-      <div
-        className="pointer-events-none absolute inset-0 z-10 h-full w-full opacity-50 mix-blend-multiply"
-        data-node-id="33:1001"
-        data-name="Plastic Texture Rectangle (10) 1"
-      >
-        <img
-          alt=""
-          className={`pointer-events-none absolute inset-0 h-full w-full object-cover ${
-            activeTexture === 0 ? 'opacity-100' : 'opacity-0'
-          }`}
-          src="/images/hero-4-2/plastic-texture.png"
-        />
-        <img
-          alt=""
-          className={`pointer-events-none absolute inset-0 h-full w-full object-cover ${
-            activeTexture === 1 ? 'opacity-100' : 'opacity-0'
-          }`}
-          src="/images/hero-4-2/plastic-texture-2.png"
-        />
-      </div>
-
       {/* Exact 1920x1080 Figma canvas scaled proportionally */}
       <motion.div
         className="relative z-0 shrink-0"
@@ -293,7 +269,7 @@ export function HeroFrame42({ scrollYProgress }: HeroFrame42Props) {
             className="absolute left-[calc(50%+0.5px)] top-[calc(50%+173px)] h-[1234px] w-[987px] -translate-x-1/2 -translate-y-1/2"
             data-node-id="32:896"
             data-name="magnific_lJu7NzJgv9 1"
-            style={{ x: personX, y: personY, willChange: 'transform, filter' }}
+            style={{ x: personX, y: personY, willChange: 'transform' }}
             initial={{ scale: 2.1, filter: 'blur(12px)', opacity: 0 }}
             animate={{ scale: 1, filter: 'blur(0px)', opacity: 1 }}
             transition={{
@@ -310,10 +286,17 @@ export function HeroFrame42({ scrollYProgress }: HeroFrame42Props) {
             />
           </motion.div>
 
-          {/* Blue lines layer with independent foreground parallax */}
+          {/* Blue lines layer with independent foreground parallax + 2-frame boiling line alternation */}
           <motion.div
             className="pointer-events-none absolute inset-0"
             style={{ x: linesX, y: linesY, willChange: 'transform' }}
+          >
+          {/* Frame 1 lines — GPU-only CSS alternation starting after draw finishes */}
+          <div
+            style={{
+              animation: `frame-toggle-a 0.4s steps(1, end) ${HERO_START_DELAY + 4.1}s infinite`,
+              willChange: 'opacity',
+            }}
           >
           {/* Vector 1 */}
           <motion.div
@@ -440,6 +423,87 @@ export function HeroFrame42({ scrollYProgress }: HeroFrame42Props) {
               />
             </div>
           </motion.div>
+          </div>
+
+          {/* Frame 2 lines (from Figma 82:106) — GPU-only CSS alternation */}
+          <div
+            className="opacity-0"
+            style={{
+              animation: `frame-toggle-b 0.4s steps(1, end) ${HERO_START_DELAY + 4.1}s infinite`,
+              willChange: 'opacity',
+            }}
+          >
+            <div
+              className="absolute left-[950.85px] top-[354.36px] h-[206.742px] w-[242.558px]"
+              data-node-id="82:172"
+            >
+              <div className="absolute inset-[-0.78%_-0.96%_0_-0.83%]">
+                <img
+                  alt=""
+                  className="block size-full max-w-none"
+                  src="/images/hero-4-2/vector-b-1.svg"
+                />
+              </div>
+            </div>
+            <div
+              className="absolute left-[1038.3px] top-[256.4px] h-[128.074px] w-[189.698px]"
+              data-node-id="82:177"
+            >
+              <div className="absolute inset-[-1.91%_-0.56%_0_0]">
+                <img
+                  alt=""
+                  className="block size-full max-w-none"
+                  src="/images/hero-4-2/vector-b-2.svg"
+                />
+              </div>
+            </div>
+            <div
+              className="absolute left-[743.95px] top-[400.68px] h-[106.667px] w-[96.354px]"
+              data-node-id="82:181"
+            >
+              <img
+                alt=""
+                className="absolute inset-0 block size-full max-w-none"
+                src="/images/hero-4-2/vector-b-3.svg"
+              />
+            </div>
+            <div
+              className="absolute left-[816.63px] top-[533.22px] h-[43.022px] w-[46.564px]"
+              data-node-id="82:182"
+            >
+              <div className="absolute inset-[0_-3.82%_0_-0.31%]">
+                <img
+                  alt=""
+                  className="block size-full max-w-none"
+                  src="/images/hero-4-2/vector-b-4.svg"
+                />
+              </div>
+            </div>
+            <div
+              className="absolute left-[887px] top-[667.12px] h-[104.633px] w-[37.48px]"
+              data-node-id="82:185"
+            >
+              <div className="absolute inset-[0_0_0_-2.77%]">
+                <img
+                  alt=""
+                  className="block size-full max-w-none"
+                  src="/images/hero-4-2/vector-b-5.svg"
+                />
+              </div>
+            </div>
+            <div
+              className="absolute left-[823.91px] top-[824.23px] h-[127.161px] w-[140.551px]"
+              data-node-id="82:188"
+            >
+              <div className="absolute inset-[0_0_-2.09%_-1.68%]">
+                <img
+                  alt=""
+                  className="block size-full max-w-none"
+                  src="/images/hero-4-2/vector-b-6.svg"
+                />
+              </div>
+            </div>
+          </div>
           </motion.div>
         </motion.div>
       </motion.div>
