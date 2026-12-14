@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { motion, useScroll, useTransform } from 'framer-motion';
 import { SmoothScroll } from './components/SmoothScroll';
 import { LoaderFrame2 } from './components/LoaderFrame2';
@@ -8,6 +9,13 @@ import { LiquidGlassHeader } from './components/LiquidGlassHeader';
 
 export default function App() {
   const { scrollYProgress } = useScroll();
+  const [mount3D, setMount3D] = useState(false);
+
+  useEffect(() => {
+    // Defer heavy WebGL iPhone mount until after the loader finishes so loader runs at smooth 60fps
+    const timer = window.setTimeout(() => setMount3D(true), 3900);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   const phoneOpacity = useTransform(scrollYProgress, (v) => {
     if (v <= 0.24) return 0;
@@ -49,7 +57,7 @@ export default function App() {
               }}
             >
               <div className="relative w-full max-w-4xl">
-                <IPhone3D scrollYProgress={scrollYProgress} />
+                {mount3D && <IPhone3D scrollYProgress={scrollYProgress} />}
               </div>
             </motion.div>
           </div>
