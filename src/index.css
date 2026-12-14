@@ -1,0 +1,24 @@
+@import "tailwindcss";
+
+@font-face {
+  font-family: 'Guidy';
+  src: url('/fonts/Guidy.otf') format('opentype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@layer base {
+  :root {
+    color-scheme: light;
+    --color-bg: #ffffff;
+    --color-primary: #007de4;
+    --color-surface: #e6f2fd;
+  }
+
+  html {
+    background-color: #ffffff;
+    color: #0f172a;
+    scroll-behavior: auto;
+  }
+}
