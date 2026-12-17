@@ -258,28 +258,54 @@ function IPhoneModel({ scrollYProgress }: IPhoneModelProps) {
     scene.traverse((child) => {
       if ((child as THREE.Mesh).isMesh) {
         const mesh = child as THREE.Mesh;
-        const mat = mesh.material as THREE.MeshStandardMaterial;
-        const matName = Array.isArray(mesh.material)
-          ? mesh.material.map((m) => m.name).join(' ')
-          : mesh.material?.name || '';
+        mesh.castShadow = false;
+        mesh.receiveShadow = false;
+
+        const mats = Array.isArray(mesh.material)
+          ? mesh.material
+          : mesh.material
+            ? [mesh.material]
+            : [];
+        const matName = mats.map((m) => m.name).join(' ');
         const target = `${mesh.name} ${matName}`.toLowerCase();
 
-        if (!target.includes('lens') && !target.includes('camera')) {
-          if (mat && mat.color) {
-            mat.color.set('#6e7682');
-            mat.needsUpdate = true;
-          }
+        // Hide built-in GLB OLED screen mesh (completely covered by our custom rounded screenGeometry)
+        if (target.includes('oled')) {
+          mesh.visible = false;
+          return;
         }
+
+        mats.forEach((m) => {
+          const phys = m as THREE.MeshPhysicalMaterial;
+          // CRITICAL: Disable KHR_materials_transmission on tiny lens/tinted glass so Three.js
+          // NEVER runs a 2nd full-screen RGBA16F MSAA scene render + mipmap generation every frame!
+          if (typeof phys.transmission === 'number' && phys.transmission > 0) {
+            phys.transmission = 0;
+            phys.thickness = 0;
+            phys.transparent = true;
+            phys.opacity = 0.42;
+            phys.roughness = 0.08;
+            phys.metalness = 0.85;
+            phys.needsUpdate = true;
+          }
+
+          if (!target.includes('lens') && !target.includes('camera')) {
+            if (phys.color) {
+              phys.color.set('#6e7682');
+              phys.needsUpdate = true;
+            }
+          }
+        });
       }
     });
   }, [scene, screenTexture]);
 
   const stickerLayout = useMemo(
     () => [
-      { tex: stickerBoots, pos: [0.052, 0.036, screenBounds.minZ - 0.004], rot: -0.15, width: 0.026, dx: 0.005, dy: 0.007, speed: 0.028, rotFactor: 0.08, phase: 0.0, start: 0.34, fadeOutStart: 0.63 },
-      { tex: stickerSkis, pos: [-0.044, 0.068, screenBounds.minZ - 0.005], rot: -0.82, width: 0.046, dx: -0.0085, dy: 0.0055, speed: 0.042, rotFactor: -0.1, phase: 1.4, start: 0.38, fadeOutStart: 0.56 },
-      { tex: stickerGoggles, pos: [-0.042, -0.048, screenBounds.minZ - 0.005], rot: 0.08, width: 0.042, dx: 0.007, dy: -0.006, speed: 0.034, rotFactor: 0.06, phase: 2.8, start: 0.42, fadeOutStart: 0.67 },
-      { tex: stickerHelmet, pos: [0.048, -0.072, screenBounds.minZ - 0.004], rot: 0.14, width: 0.028, dx: -0.006, dy: -0.0075, speed: 0.024, rotFactor: -0.09, phase: 4.1, start: 0.46, fadeOutStart: 0.595 },
+      { tex: stickerBoots, pos: [0.052, 0.036, screenBounds.minZ - 0.004], rot: -0.15, width: 0.026, dx: 0.005, dy: 0.007, speed: 0.028, rotFactor: 0.08, phase: 0.0, start: 0.3, fadeOutStart: 0.63 },
+      { tex: stickerSkis, pos: [-0.044, 0.068, screenBounds.minZ - 0.005], rot: -0.82, width: 0.046, dx: -0.0085, dy: 0.0055, speed: 0.042, rotFactor: -0.1, phase: 1.4, start: 0.325, fadeOutStart: 0.56 },
+      { tex: stickerGoggles, pos: [-0.042, -0.048, screenBounds.minZ - 0.005], rot: 0.08, width: 0.042, dx: 0.007, dy: -0.006, speed: 0.034, rotFactor: 0.06, phase: 2.8, start: 0.35, fadeOutStart: 0.67 },
+      { tex: stickerHelmet, pos: [0.048, -0.072, screenBounds.minZ - 0.004], rot: 0.14, width: 0.028, dx: -0.006, dy: -0.0075, speed: 0.024, rotFactor: -0.09, phase: 4.1, start: 0.375, fadeOutStart: 0.595 },
     ],
     [stickerBoots, stickerSkis, stickerGoggles, stickerHelmet, screenBounds.minZ]
   );
@@ -291,40 +317,59 @@ function IPhoneModel({ scrollYProgress }: IPhoneModelProps) {
     if (scrollYProgress) {
       const p = scrollYProgress.get();
 
-      // Rotate phone from back (0) to front screen (Math.PI - 0.35) during [0.26..0.54]
-      const norm = Math.min(1, Math.max(0, (p - 0.26) / 0.28));
+      // Smooth entrance rise in 3D space synced with fade-in [0.14..0.21] so phone lands dead-center
+      const enterT = Math.min(1, Math.max(0, (p - 0.14) / 0.07));
+      const enterEased = 1 - Math.pow(1 - enterT, 3);
+      const enterOffsetY = -(1 - enterEased) * 1.4;
+
+      // Rotate phone from back (0) to front screen (Math.PI - 0.35) during [0.24..0.44]
+      const norm = Math.min(1, Math.max(0, (p - 0.24) / 0.2));
       const eased = 1 - Math.pow(1 - norm, 3);
       const targetRotY = eased * (Math.PI - 0.35);
       groupRef.current.rotation.y = THREE.MathUtils.lerp(
         groupRef.current.rotation.y,
         targetRotY,
-        0.12
+        0.16
       );
 
-      // Block 3 Step 1 (Figma 93:211): enlarge phone & shift right + slightly down [0.56..0.65]
-      const b3Step1 = Math.min(1, Math.max(0, (p - 0.56) / 0.09));
+      // Block 3 Step 1 (Figma 93:211): enlarge phone & shift right + slightly down [0.55..0.615]
+      const b3Step1 = Math.min(1, Math.max(0, (p - 0.55) / 0.065));
       const b3Step1Eased = 1 - Math.pow(1 - b3Step1, 3);
 
-      // Block 3 Step 2 (Figma 94:234): pan phone left & up together with Ribbon 1 [0.71..0.78]
-      const b3Step2 = Math.min(1, Math.max(0, (p - 0.71) / 0.07));
+      // Block 3 Step 2 (Figma 94:234): pan phone left & up together with Ribbon 1 [0.655..0.695]
+      const b3Step2 = Math.min(1, Math.max(0, (p - 0.655) / 0.04));
       const b3Step2Eased =
         b3Step2 < 0.5
           ? 4 * b3Step2 * b3Step2 * b3Step2
           : 1 - Math.pow(-2 * b3Step2 + 2, 3) / 2;
 
-      // Block 3 Step 3 (Figma 95:250): pan phone right & up together with Ribbons 1 & 2 [0.85..0.91]
-      const b3Step3 = Math.min(1, Math.max(0, (p - 0.85) / 0.06));
+      // Block 3 Step 3 (Figma 95:250): pan phone right & up together with Ribbons 1 & 2 [0.76..0.795]
+      const b3Step3 = Math.min(1, Math.max(0, (p - 0.76) / 0.035));
       const b3Step3Eased =
         b3Step3 < 0.5
           ? 4 * b3Step3 * b3Step3 * b3Step3
           : 1 - Math.pow(-2 * b3Step3 + 2, 3) / 2;
 
+      // Block 3 Exit: after 2-scroll hold [0.845..0.90] & ribbons un-draw, phone slides up [0.945..0.98]
+      const b3Exit = Math.min(1, Math.max(0, (p - 0.945) / 0.035));
+      const b3ExitEased = b3Exit * b3Exit * (3 - 2 * b3Exit);
+      const exitOffsetY = b3ExitEased * 5.2;
+
       const targetScale = 1 + b3Step1Eased * 0.42;
+      const baseOffsetX = -0.18 * (1 - b3Step1Eased);
       const targetX =
-        b3Step1Eased * 1.42 - b3Step2Eased * 2.15 + b3Step3Eased * 1.88;
+        baseOffsetX +
+        b3Step1Eased * 1.42 -
+        b3Step2Eased * 2.15 +
+        b3Step3Eased * 1.88;
       const bobY = Math.sin(t * 1.2) * (0.06 - b3Step1Eased * 0.02);
       const targetY =
-        -b3Step1Eased * 0.92 + b3Step2Eased * 0.64 + b3Step3Eased * 1.52 + bobY;
+        enterOffsetY -
+        b3Step1Eased * 0.92 +
+        b3Step2Eased * 0.64 +
+        b3Step3Eased * 1.52 +
+        exitOffsetY +
+        bobY;
 
       groupRef.current.scale.setScalar(
         THREE.MathUtils.lerp(groupRef.current.scale.x, targetScale, 0.1)
@@ -340,8 +385,8 @@ function IPhoneModel({ scrollYProgress }: IPhoneModelProps) {
         0.1
       );
 
-      // Crossfade QR-code screen when Ribbon 1 appears [0.58..0.67]
-      const qrNorm = Math.min(1, Math.max(0, (p - 0.58) / 0.09));
+      // Crossfade QR-code screen when Ribbon 1 appears [0.56..0.615]
+      const qrNorm = Math.min(1, Math.max(0, (p - 0.56) / 0.055));
       const qrEased = 1 - Math.pow(1 - qrNorm, 3);
       screenMat.uniforms.uSlide.value = THREE.MathUtils.lerp(
         screenMat.uniforms.uSlide.value,
@@ -349,8 +394,8 @@ function IPhoneModel({ scrollYProgress }: IPhoneModelProps) {
         0.12
       );
 
-      // Crossfade Refund screen when Ribbon 2 appears [0.74..0.82]
-      const refundNorm = Math.min(1, Math.max(0, (p - 0.74) / 0.08));
+      // Crossfade Refund screen when Ribbon 2 appears [0.675..0.725]
+      const refundNorm = Math.min(1, Math.max(0, (p - 0.675) / 0.05));
       const refundEased = 1 - Math.pow(1 - refundNorm, 3);
       screenMat.uniforms.uSlide2.value = THREE.MathUtils.lerp(
         screenMat.uniforms.uSlide2.value,
@@ -358,8 +403,8 @@ function IPhoneModel({ scrollYProgress }: IPhoneModelProps) {
         0.12
       );
 
-      // Crossfade Booking details screen when Ribbon 3 appears [0.88..0.96]
-      const bookingNorm = Math.min(1, Math.max(0, (p - 0.88) / 0.08));
+      // Crossfade Booking details screen when Ribbon 3 appears [0.78..0.83]
+      const bookingNorm = Math.min(1, Math.max(0, (p - 0.78) / 0.05));
       const bookingEased = 1 - Math.pow(1 - bookingNorm, 3);
       screenMat.uniforms.uSlide3.value = THREE.MathUtils.lerp(
         screenMat.uniforms.uSlide3.value,
@@ -368,24 +413,24 @@ function IPhoneModel({ scrollYProgress }: IPhoneModelProps) {
       );
 
       // Drawing reveal for graffiti & side lines in block 2, then hide side lines in block 3 (p > 0.60)
-      const drawIn = Math.min(1, Math.max(0, (p - 0.18) / 0.18));
+      const drawIn = Math.min(1, Math.max(0, (p - 0.17) / 0.13));
       const hideOut = 1 - Math.min(1, Math.max(0, (p - 0.6) / 0.1));
       const lineTarget = drawIn * hideOut;
 
       graffitiMat.uniforms.uProgress.value = THREE.MathUtils.lerp(
         graffitiMat.uniforms.uProgress.value,
         drawIn,
-        0.1
+        0.14
       );
       sideLineLeftMat.uniforms.uProgress.value = THREE.MathUtils.lerp(
         sideLineLeftMat.uniforms.uProgress.value,
         lineTarget,
-        0.1
+        0.14
       );
       sideLineRightMat.uniforms.uProgress.value = THREE.MathUtils.lerp(
         sideLineRightMat.uniforms.uProgress.value,
         lineTarget,
-        0.1
+        0.14
       );
 
       // Cull back-facing graffiti once phone has rotated to front, and cull side lines when hidden
@@ -423,7 +468,7 @@ function IPhoneModel({ scrollYProgress }: IPhoneModelProps) {
       const g = stickerRefs.current[idx];
       if (!g) return;
 
-      const revealIn = Math.min(1, Math.max(0, (p - st.start) / 0.12));
+      const revealIn = Math.min(1, Math.max(0, (p - st.start) / 0.09));
       const fadeOutInBlock3 =
         1 - Math.min(1, Math.max(0, (p - st.fadeOutStart) / 0.06));
       const reveal = revealIn * fadeOutInBlock3;
@@ -553,18 +598,16 @@ function IPhoneModel({ scrollYProgress }: IPhoneModelProps) {
                 ]}
                 rotation={[0, Math.PI, st.rot]}
               >
-                {/* Extruded thickness layers behind the glossy top */}
+                {/* Extruded thickness layers behind the glossy top (lightweight unlit material = 12 fewer PBR shaders) */}
                 {[1, 2, 3].map((layer) => (
                   <mesh key={layer} position={[0, 0, -layer * 0.00028]}>
                     <planeGeometry args={[st.width, height]} />
-                    <meshStandardMaterial
+                    <meshBasicMaterial
                       map={st.tex}
                       color="#cbd5e1"
                       transparent
                       alphaTest={0.5}
                       side={THREE.DoubleSide}
-                      metalness={0.4}
-                      roughness={0.35}
                     />
                   </mesh>
                 ))}
@@ -629,7 +672,7 @@ export function IPhone3D({ scrollYProgress }: IPhone3DProps) {
 
     const unsub = scrollYProgress.on('change', (v) => {
       if (!warmed) return;
-      const shouldRun = v > 0.11;
+      const shouldRun = v > 0.11 && v < 0.985;
       setCanvasActive((prev) => (prev === shouldRun ? prev : shouldRun));
     });
 
@@ -644,7 +687,14 @@ export function IPhone3D({ scrollYProgress }: IPhone3DProps) {
       <Canvas
         frameloop={canvasActive ? 'always' : 'never'}
         camera={{ position: [0, 0, 6.6], fov: 42 }}
-        dpr={[1, 1.5]}
+        dpr={1}
+        gl={{
+          powerPreference: 'high-performance',
+          alpha: true,
+          antialias: true,
+          stencil: false,
+          depth: true,
+        }}
       >
         <ambientLight intensity={0.95} />
         <hemisphereLight intensity={0.65} color="#ffffff" groundColor="#cbd5e1" />

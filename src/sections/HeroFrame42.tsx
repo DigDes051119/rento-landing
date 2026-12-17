@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   motion,
   useMotionValue,
@@ -17,48 +17,50 @@ interface HeroFrame42Props {
 
 export function HeroFrame42({ scrollYProgress }: HeroFrame42Props) {
   const [scale, setScale] = useState(1);
+  const frame1Ref = useRef<HTMLDivElement>(null);
+  const frame2Ref = useRef<HTMLDivElement>(null);
   const fallbackScroll = useMotionValue(0);
   const progress = scrollYProgress ?? fallbackScroll;
 
-  // Staggered sequential scroll-out exit animations (0.01..0.20)
-  const heroVisibility = useTransform(progress, (v) =>
-    v >= 0.22 ? 'hidden' : 'visible'
+  // Completely remove Hero from paint/compositor before Block 2 phone appears (v >= 0.145)
+  const heroDisplay = useTransform(progress, (v) =>
+    v >= 0.145 ? 'none' : 'block'
   );
 
-  // 1. "склоны" exits first (return 'none' at rest so GPU doesn't allocate permanent filter surfaces)
-  const sklonyExitX = useTransform(progress, [0.01, 0.08], [0, -260]);
-  const sklonyExitOpacity = useTransform(progress, [0.01, 0.08], [1, 0]);
+  // 1. "склоны" exits first [0.01..0.06]
+  const sklonyExitX = useTransform(progress, [0.01, 0.06], [0, -260]);
+  const sklonyExitOpacity = useTransform(progress, [0.01, 0.06], [1, 0]);
   const sklonyExitBlur = useTransform(progress, (v) => {
-    if (v <= 0.01) return 'none';
-    const t = Math.min(1, (v - 0.01) / 0.07);
-    return `blur(${(t * 20).toFixed(1)}px)`;
+    if (v <= 0.01 || v >= 0.065) return 'none';
+    const px = Math.round(Math.min(1, (v - 0.01) / 0.05) * 12);
+    return px <= 0 ? 'none' : `blur(${px}px)`;
   });
 
-  // 2. "без лишней" exits second
-  const bezLishneyExitX = useTransform(progress, [0.05, 0.12], [0, 260]);
-  const bezLishneyExitOpacity = useTransform(progress, [0.05, 0.12], [1, 0]);
+  // 2. "без лишней" exits second [0.035..0.085]
+  const bezLishneyExitX = useTransform(progress, [0.035, 0.085], [0, 260]);
+  const bezLishneyExitOpacity = useTransform(progress, [0.035, 0.085], [1, 0]);
   const bezLishneyExitBlur = useTransform(progress, (v) => {
-    if (v <= 0.05) return 'none';
-    const t = Math.min(1, (v - 0.05) / 0.07);
-    return `blur(${(t * 20).toFixed(1)}px)`;
+    if (v <= 0.035 || v >= 0.09) return 'none';
+    const px = Math.round(Math.min(1, (v - 0.035) / 0.05) * 12);
+    return px <= 0 ? 'none' : `blur(${px}px)`;
   });
 
-  // 3. "волокиты" exits third
-  const volokityExitY = useTransform(progress, [0.09, 0.16], [0, 200]);
-  const volokityExitOpacity = useTransform(progress, [0.09, 0.16], [1, 0]);
+  // 3. "волокиты" exits third [0.06..0.11]
+  const volokityExitY = useTransform(progress, [0.06, 0.11], [0, 200]);
+  const volokityExitOpacity = useTransform(progress, [0.06, 0.11], [1, 0]);
   const volokityExitBlur = useTransform(progress, (v) => {
-    if (v <= 0.09) return 'none';
-    const t = Math.min(1, (v - 0.09) / 0.07);
-    return `blur(${(t * 20).toFixed(1)}px)`;
+    if (v <= 0.06 || v >= 0.115) return 'none';
+    const px = Math.round(Math.min(1, (v - 0.06) / 0.05) * 12);
+    return px <= 0 ? 'none' : `blur(${px}px)`;
   });
 
-  // 4. Snowboarder + blue lines exit last
-  const personExitScale = useTransform(progress, [0.12, 0.2], [1, 1.5]);
-  const personExitOpacity = useTransform(progress, [0.12, 0.2], [1, 0]);
+  // 4. Snowboarder + blue lines exit last [0.085..0.14]
+  const personExitScale = useTransform(progress, [0.085, 0.14], [1, 1.5]);
+  const personExitOpacity = useTransform(progress, [0.085, 0.14], [1, 0]);
   const personExitBlur = useTransform(progress, (v) => {
-    if (v <= 0.12) return 'none';
-    const t = Math.min(1, (v - 0.12) / 0.08);
-    return `blur(${(t * 24).toFixed(1)}px)`;
+    if (v <= 0.085 || v >= 0.145) return 'none';
+    const px = Math.round(Math.min(1, (v - 0.085) / 0.055) * 12);
+    return px <= 0 ? 'none' : `blur(${px}px)`;
   });
 
   const rawMouseX = useMotionValue(0);
@@ -98,30 +100,60 @@ export function HeroFrame42({ scrollYProgress }: HeroFrame42Props) {
       pointerY = (e.clientY / window.innerHeight) * 2 - 1;
     };
 
+    let running = false;
     const tick = (time: number) => {
-      // Skip parallax work when Block 1 is completely scrolled out of view
-      if (progress.get() < 0.22) {
-        const t = time * 0.001;
-        // Subtle organic chaotic drift combined with mouse position
-        const driftX =
-          Math.sin(t * 0.65) * 0.14 + Math.cos(t * 1.17) * 0.08;
-        const driftY =
-          Math.cos(t * 0.53) * 0.14 + Math.sin(t * 0.97) * 0.08;
-
-        rawMouseX.set(pointerX + driftX);
-        rawMouseY.set(pointerY + driftY);
+      if (progress.get() >= 0.15) {
+        running = false;
+        return;
       }
+      const t = time * 0.001;
+      const driftX =
+        Math.sin(t * 0.65) * 0.14 + Math.cos(t * 1.17) * 0.08;
+      const driftY =
+        Math.cos(t * 0.53) * 0.14 + Math.sin(t * 0.97) * 0.08;
+
+      rawMouseX.set(pointerX + driftX);
+      rawMouseY.set(pointerY + driftY);
       rafId = requestAnimationFrame(tick);
     };
 
-    rafId = requestAnimationFrame(tick);
+    const startLoop = () => {
+      if (!running && progress.get() < 0.15) {
+        running = true;
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    startLoop();
+    const unsubScroll = progress.on('change', (v) => {
+      if (v < 0.15) startLoop();
+    });
 
     updateScale();
     window.addEventListener('resize', updateScale);
     window.addEventListener('mousemove', handleMouseMove, { passive: true });
 
+    // Atomic DOM-only 2-frame toggle using display (never overrides parent hiding, impossible to overlap)
+    let lineTimer = 0;
+    let showFrame1 = true;
+    const lineStartDelay = window.setTimeout(() => {
+      lineTimer = window.setInterval(() => {
+        if (progress.get() >= 0.15) return;
+        showFrame1 = !showFrame1;
+        if (frame1Ref.current) {
+          frame1Ref.current.style.display = showFrame1 ? 'block' : 'none';
+        }
+        if (frame2Ref.current) {
+          frame2Ref.current.style.display = showFrame1 ? 'none' : 'block';
+        }
+      }, 200);
+    }, (HERO_START_DELAY + 4.1) * 1000);
+
     return () => {
       cancelAnimationFrame(rafId);
+      unsubScroll();
+      window.clearTimeout(lineStartDelay);
+      window.clearInterval(lineTimer);
       window.removeEventListener('resize', updateScale);
       window.removeEventListener('mousemove', handleMouseMove);
     };
@@ -141,7 +173,7 @@ export function HeroFrame42({ scrollYProgress }: HeroFrame42Props) {
           height: `${BASE_HEIGHT}px`,
           scale,
           transformOrigin: 'center center',
-          visibility: heroVisibility,
+          display: heroDisplay,
         }}
       >
         {/* Layer 1: Texts (below texture) */}
@@ -291,13 +323,8 @@ export function HeroFrame42({ scrollYProgress }: HeroFrame42Props) {
             className="pointer-events-none absolute inset-0"
             style={{ x: linesX, y: linesY, willChange: 'transform' }}
           >
-          {/* Frame 1 lines — GPU-only CSS alternation starting after draw finishes */}
-          <div
-            style={{
-              animation: `frame-toggle-a 0.4s steps(1, end) ${HERO_START_DELAY + 4.1}s infinite`,
-              willChange: 'opacity',
-            }}
-          >
+          {/* Frame 1 lines — atomic DOM display toggle (never overlaps Frame 2) */}
+          <div ref={frame1Ref} style={{ display: 'block' }}>
           {/* Vector 1 */}
           <motion.div
             className="absolute left-[1043.27px] top-[249.51px] h-[141.455px] w-[190.256px]"
@@ -425,14 +452,8 @@ export function HeroFrame42({ scrollYProgress }: HeroFrame42Props) {
           </motion.div>
           </div>
 
-          {/* Frame 2 lines (from Figma 82:106) — GPU-only CSS alternation */}
-          <div
-            className="opacity-0"
-            style={{
-              animation: `frame-toggle-b 0.4s steps(1, end) ${HERO_START_DELAY + 4.1}s infinite`,
-              willChange: 'opacity',
-            }}
-          >
+          {/* Frame 2 lines (from Figma 82:106) — atomic DOM display toggle */}
+          <div ref={frame2Ref} style={{ display: 'none' }}>
             <div
               className="absolute left-[950.85px] top-[354.36px] h-[206.742px] w-[242.558px]"
               data-node-id="82:172"

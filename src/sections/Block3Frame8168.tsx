@@ -23,6 +23,8 @@ interface DrawnRibbonProps {
   scrollYProgress: MotionValue<number>;
   start: number;
   end: number;
+  exitStart?: number;
+  exitEnd?: number;
   reverse?: boolean;
   nodeId: string;
 }
@@ -49,38 +51,46 @@ function DrawnRibbon({
   scrollYProgress,
   start,
   end,
+  exitStart = 2,
+  exitEnd = 2.1,
   reverse = false,
   nodeId,
 }: DrawnRibbonProps) {
   const clipId = useId();
-  const mid = start + (end - start) * 0.45;
-  const fillStart = start + (end - start) * 0.25;
 
-  // Hide entire ribbon until its own turn begins (prevents round strokeLinecap dot peeking out early)
-  const ribbonOpacity = useTransform(scrollYProgress, (v) =>
-    v <= start ? 0 : 1
-  );
-  // Turn off the heavy 600px clipped zigzag stroke once the solid ribbon fill reaches 100% (v >= end)
-  const markerDisplay = useTransform(scrollYProgress, (v) =>
-    v <= fillStart || v >= end ? 'none' : 'inline'
-  );
-  const outlineDisplay = useTransform(scrollYProgress, (v) =>
-    v >= end ? 'none' : 'inline'
-  );
+  // Normalized 0..1 progress: draws in during [start..end], un-draws in reverse during [exitStart..exitEnd]
+  const progress = useTransform(scrollYProgress, (v) => {
+    const enter = Math.min(1, Math.max(0, (v - start) / (end - start)));
+    const exit =
+      v <= exitStart
+        ? 1
+        : Math.max(0, 1 - (v - exitStart) / (exitEnd - exitStart));
+    return enter * exit;
+  });
 
-  // Phase 1: exact comic ink outline draws around the ribbon shape
-  const outlineLength = useTransform(scrollYProgress, (v) =>
-    Math.min(1, Math.max(0, (v - start) / (mid - start)))
+  // Hide entire ribbon when progress === 0 (before enter or after reverse-draw completes)
+  const ribbonOpacity = useTransform(progress, (p) => (p <= 0.001 ? 0 : 1));
+  // Disable heavy clipped zigzag stroke when hidden or when solid fill is locked at 100%
+  const markerDisplay = useTransform(progress, (p) =>
+    p <= 0.25 || p >= 0.995 ? 'none' : 'inline'
   );
-
-  // Phase 2: broad marker stroke fills the exact clipped shape from one side to the other
-  const fillLength = useTransform(scrollYProgress, (v) =>
-    Math.min(1, Math.max(0, (v - fillStart) / (end - fillStart)))
+  const outlineDisplay = useTransform(progress, (p) =>
+    p <= 0.001 || p >= 0.995 ? 'none' : 'inline'
   );
 
-  // Subtle solid lock-in at the very end to guarantee 100% seamless fill
-  const solidOpacity = useTransform(scrollYProgress, (v) =>
-    Math.min(1, Math.max(0, (v - (end - 0.025)) / 0.025))
+  // Phase 1: exact comic ink outline draws around the ribbon shape (0..0.45)
+  const outlineLength = useTransform(progress, (p) =>
+    Math.min(1, Math.max(0, p / 0.45))
+  );
+
+  // Phase 2: broad marker stroke fills the exact clipped shape (0.25..1.0)
+  const fillLength = useTransform(progress, (p) =>
+    Math.min(1, Math.max(0, (p - 0.25) / 0.75))
+  );
+
+  // Seamless solid lock-in at the very end (0.85..1.0)
+  const solidOpacity = useTransform(progress, (p) =>
+    Math.min(1, Math.max(0, (p - 0.85) / 0.15))
   );
 
   const markerPath = buildMarkerZigzag(width, height, reverse);
@@ -89,7 +99,7 @@ function DrawnRibbon({
   return (
     <motion.div
       className={className}
-      style={{ opacity: ribbonOpacity }}
+      style={{ opacity: ribbonOpacity, willChange: 'transform' }}
       data-node-id={nodeId}
     >
       <svg
@@ -142,6 +152,8 @@ interface DrawnTextProps {
   scrollYProgress: MotionValue<number>;
   start: number;
   end: number;
+  exitStart?: number;
+  exitEnd?: number;
   reverse?: boolean;
   nodeId: string;
 }
@@ -154,20 +166,26 @@ function DrawnText({
   scrollYProgress,
   start,
   end,
+  exitStart = 2,
+  exitEnd = 2.1,
   reverse = false,
   nodeId,
 }: DrawnTextProps) {
   const duration = end - start;
 
-  // Hide before its turn begins
+  // Hide before enter or after reverse-wipe completes
   const visibility = useTransform(scrollYProgress, (v) =>
-    v <= start ? 'hidden' : 'visible'
+    v <= start || v >= exitEnd ? 'hidden' : 'visible'
   );
 
-  // Clean diagonal wipe reveal for the white text
+  // Clean diagonal wipe reveal & reverse un-wipe
   const fillClip = useTransform(scrollYProgress, (v) => {
-    const t = Math.min(1, Math.max(0, (v - start) / duration));
-    const p = t * 118;
+    const enterT = Math.min(1, Math.max(0, (v - start) / duration));
+    const exitT =
+      v <= exitStart
+        ? 1
+        : Math.max(0, 1 - (v - exitStart) / (exitEnd - exitStart));
+    const p = enterT * exitT * 118;
     if (!reverse) {
       const top = Math.min(100, p);
       const bot = Math.max(0, Math.min(100, p - 18));
@@ -189,7 +207,7 @@ function DrawnText({
           className={`${pClassName} text-white`}
           style={{
             clipPath: fillClip,
-            willChange: 'clip-path',
+            willChange: 'transform',
           }}
         >
           {text}
@@ -208,12 +226,20 @@ export function Block3Frame8168({ scrollYProgress }: Block3Frame8168Props) {
   const smoothX = useSpring(rawMouseX, { stiffness: 65, damping: 26, mass: 0.9 });
   const smoothY = useSpring(rawMouseY, { stiffness: 65, damping: 26, mass: 0.9 });
 
-  const g1ParallaxX = useTransform(smoothX, [-1, 1], [-24, 24]);
-  const g1ParallaxY = useTransform(smoothY, [-1, 1], [-16, 16]);
-  const g2ParallaxX = useTransform(smoothX, [-1, 1], [-34, 34]);
-  const g2ParallaxY = useTransform(smoothY, [-1, 1], [-20, 20]);
-  const g3ParallaxX = useTransform(smoothX, [-1, 1], [-44, 44]);
-  const g3ParallaxY = useTransform(smoothY, [-1, 1], [-26, 26]);
+  const g1ParallaxX = useTransform(smoothX, [-1, 1], [-36, 36]);
+  const g1ParallaxY = useTransform(smoothY, [-1, 1], [-20, 20]);
+  const g1RotY = useTransform(smoothX, [-1, 1], [-6.5, 6.5]);
+  const g1RotX = useTransform(smoothY, [-1, 1], [5.5, -5.5]);
+
+  const g2ParallaxX = useTransform(smoothX, [-1, 1], [38, -38]);
+  const g2ParallaxY = useTransform(smoothY, [-1, 1], [-28, 28]);
+  const g2RotY = useTransform(smoothX, [-1, 1], [-9, 9]);
+  const g2RotX = useTransform(smoothY, [-1, 1], [7.5, -7.5]);
+
+  const g3ParallaxX = useTransform(smoothX, [-1, 1], [-48, 48]);
+  const g3ParallaxY = useTransform(smoothY, [-1, 1], [24, -24]);
+  const g3RotY = useTransform(smoothX, [-1, 1], [-8, 8]);
+  const g3RotX = useTransform(smoothY, [-1, 1], [6.5, -6.5]);
 
   useEffect(() => {
     const updateScale = () => {
@@ -235,19 +261,19 @@ export function Block3Frame8168({ scrollYProgress }: Block3Frame8168Props) {
     };
   }, [rawMouseX, rawMouseY, scrollYProgress]);
 
-  const blockVisibility = useTransform(scrollYProgress, (v) =>
-    v < 0.56 ? 'hidden' : 'visible'
+  const blockDisplay = useTransform(scrollYProgress, (v) =>
+    v < 0.55 || v >= 0.96 ? 'none' : 'flex'
   );
 
   // Unified camera pan 1 -> 2 (Figma 93:211 -> 94:234: dx = -501px, dy = -171px)
   const pan12 = useTransform(scrollYProgress, (v) => {
-    const t = Math.min(1, Math.max(0, (v - 0.71) / 0.07));
+    const t = Math.min(1, Math.max(0, (v - 0.655) / 0.04));
     return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
   });
 
   // Unified camera pan 2 -> 3 (Figma 94:234 -> 95:250: dx = +400px, dy = -324px)
   const pan23 = useTransform(scrollYProgress, (v) => {
-    const t = Math.min(1, Math.max(0, (v - 0.85) / 0.06));
+    const t = Math.min(1, Math.max(0, (v - 0.76) / 0.035));
     return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
   });
 
@@ -256,24 +282,27 @@ export function Block3Frame8168({ scrollYProgress }: Block3Frame8168Props) {
   const ribbon2PanX = useTransform(pan23, (b) => 400 * b);
   const ribbon2PanY = useTransform(pan23, (b) => -324 * b);
 
-  // Step 1, 2, 3 accent stroke drawing animations
+  // Step 1, 2, 3 accent stroke drawing & reverse un-drawing animations (2-scroll hold 0.845..0.90)
   const accent3Clip = useTransform(scrollYProgress, (v) => {
-    const t = Math.min(1, Math.max(0, (v - 0.66) / 0.04));
-    return `inset(0 ${((1 - t) * 100).toFixed(2)}% 0 0)`;
+    const enter = Math.min(1, Math.max(0, (v - 0.62) / 0.028));
+    const exit = v <= 0.932 ? 1 : Math.max(0, 1 - (v - 0.932) / 0.012);
+    return `inset(0 ${((1 - enter * exit) * 100).toFixed(2)}% 0 0)`;
   });
   const accent2Clip = useTransform(scrollYProgress, (v) => {
-    const t = Math.min(1, Math.max(0, (v - 0.82) / 0.04));
-    return `inset(0 0 0 ${((1 - t) * 100).toFixed(2)}%)`;
+    const enter = Math.min(1, Math.max(0, (v - 0.725) / 0.028));
+    const exit = v <= 0.916 ? 1 : Math.max(0, 1 - (v - 0.916) / 0.012);
+    return `inset(0 0 0 ${((1 - enter * exit) * 100).toFixed(2)}%)`;
   });
   const accent1Clip = useTransform(scrollYProgress, (v) => {
-    const t = Math.min(1, Math.max(0, (v - 0.95) / 0.04));
-    return `inset(0 ${((1 - t) * 100).toFixed(2)}% 0 0)`;
+    const enter = Math.min(1, Math.max(0, (v - 0.82) / 0.025));
+    const exit = v <= 0.9 ? 1 : Math.max(0, 1 - (v - 0.9) / 0.012);
+    return `inset(0 ${((1 - enter * exit) * 100).toFixed(2)}% 0 0)`;
   });
 
   return (
     <motion.section
-      className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center overflow-hidden"
-      style={{ visibility: blockVisibility }}
+      className="pointer-events-none absolute inset-0 z-30 items-center justify-center overflow-hidden"
+      style={{ display: blockDisplay }}
       data-node-id="94:234"
       data-name="Block3-Zoomed"
     >
@@ -284,16 +313,31 @@ export function Block3Frame8168({ scrollYProgress }: Block3Frame8168Props) {
           height: `${BASE_HEIGHT}px`,
           transform: `scale(${scale})`,
           transformOrigin: 'center center',
+          perspective: '1400px',
+          transformStyle: 'preserve-3d',
         }}
       >
         {/* Group 1 (Figma 93:211 -> pans -501px, -171px into Figma 94:236) + mouse parallax */}
         <motion.div
           className="absolute inset-0"
-          style={{ x: ribbon1PanX, y: ribbon1PanY, willChange: 'transform' }}
+          style={{
+            x: ribbon1PanX,
+            y: ribbon1PanY,
+            transformStyle: 'preserve-3d',
+            willChange: 'transform',
+          }}
         >
           <motion.div
             className="absolute inset-0"
-            style={{ x: g1ParallaxX, y: g1ParallaxY, willChange: 'transform' }}
+            style={{
+              x: g1ParallaxX,
+              y: g1ParallaxY,
+              rotateX: g1RotX,
+              rotateY: g1RotY,
+              transformOrigin: 'center center',
+              transformStyle: 'preserve-3d',
+              willChange: 'transform',
+            }}
           >
           {/* Enlarged Ribbon 1 (Figma 93:213 / 94:237) */}
           <DrawnRibbon
@@ -303,8 +347,10 @@ export function Block3Frame8168({ scrollYProgress }: Block3Frame8168Props) {
             height={396}
             className="absolute left-[200px] top-[44px] h-[649.563px] w-[2049px]"
             scrollYProgress={scrollYProgress}
-            start={0.58}
-            end={0.66}
+            start={0.56}
+            end={0.615}
+            exitStart={0.932}
+            exitEnd={0.954}
             nodeId="93:213"
           />
 
@@ -315,8 +361,10 @@ export function Block3Frame8168({ scrollYProgress }: Block3Frame8168Props) {
             rotateClass="rotate-[-3.52deg]"
             pClassName="relative w-[430px] text-[65.405px] font-semibold uppercase leading-[1.08]"
             scrollYProgress={scrollYProgress}
-            start={0.64}
-            end={0.685}
+            start={0.6}
+            end={0.63}
+            exitStart={0.93}
+            exitEnd={0.944}
             nodeId="93:218"
           />
           <DrawnText
@@ -325,8 +373,10 @@ export function Block3Frame8168({ scrollYProgress }: Block3Frame8168Props) {
             rotateClass="rotate-[-3.52deg]"
             pClassName="relative w-[552px] text-[65.405px] font-normal uppercase leading-[1.08]"
             scrollYProgress={scrollYProgress}
-            start={0.66}
-            end={0.705}
+            start={0.615}
+            end={0.645}
+            exitStart={0.928}
+            exitEnd={0.942}
             nodeId="93:217"
           />
 
@@ -350,11 +400,24 @@ export function Block3Frame8168({ scrollYProgress }: Block3Frame8168Props) {
         {/* Group 2 (Figma 94:244 -> pans +400px, -324px into Figma 95:256) + mouse parallax */}
         <motion.div
           className="absolute inset-0"
-          style={{ x: ribbon2PanX, y: ribbon2PanY, willChange: 'transform' }}
+          style={{
+            x: ribbon2PanX,
+            y: ribbon2PanY,
+            transformStyle: 'preserve-3d',
+            willChange: 'transform',
+          }}
         >
         <motion.div
           className="absolute inset-0"
-          style={{ x: g2ParallaxX, y: g2ParallaxY, willChange: 'transform' }}
+          style={{
+            x: g2ParallaxX,
+            y: g2ParallaxY,
+            rotateX: g2RotX,
+            rotateY: g2RotY,
+            transformOrigin: 'center center',
+            transformStyle: 'preserve-3d',
+            willChange: 'transform',
+          }}
         >
         <DrawnRibbon
           d="M1202.69 0.5068L1178.67 269.507L832.689 246.507L794.689 262.002L0.689057 204.86L67.6804 14.5311L714.189 6.54275L730.189 25.5068H848.689L873.689 4.57195L1202.69 0.5068Z"
@@ -363,8 +426,10 @@ export function Block3Frame8168({ scrollYProgress }: Block3Frame8168Props) {
           height={270}
           className="absolute left-[109.95px] top-[533px] h-[392.321px] w-[1753.049px]"
           scrollYProgress={scrollYProgress}
-          start={0.75}
-          end={0.82}
+          start={0.68}
+          end={0.725}
+          exitStart={0.916}
+          exitEnd={0.938}
           reverse
           nodeId="94:245"
         />
@@ -376,8 +441,10 @@ export function Block3Frame8168({ scrollYProgress }: Block3Frame8168Props) {
           rotateClass="rotate-[2.71deg]"
           pClassName="relative w-[629.132px] text-right text-[54.556px] font-bold uppercase leading-[1.08]"
           scrollYProgress={scrollYProgress}
-          start={0.8}
-          end={0.835}
+          start={0.71}
+          end={0.738}
+          exitStart={0.914}
+          exitEnd={0.928}
           reverse
           nodeId="94:246"
         />
@@ -387,8 +454,10 @@ export function Block3Frame8168({ scrollYProgress }: Block3Frame8168Props) {
           rotateClass="rotate-[2.71deg]"
           pClassName="relative w-[629.132px] text-right text-[54.556px] font-normal uppercase leading-[1.08]"
           scrollYProgress={scrollYProgress}
-          start={0.815}
-          end={0.85}
+          start={0.722}
+          end={0.75}
+          exitStart={0.912}
+          exitEnd={0.926}
           reverse
           nodeId="94:247"
         />
@@ -410,10 +479,18 @@ export function Block3Frame8168({ scrollYProgress }: Block3Frame8168Props) {
         </motion.div>
         </motion.div>
 
-        {/* Group 3 (Figma 95:250 / 93:231): Enlarged Ribbon 3 + text + accent with mouse parallax */}
+        {/* Group 3 (Figma 95:250 / 93:231): Enlarged Ribbon 3 + text + accent with 3D mouse parallax */}
         <motion.div
           className="absolute inset-0"
-          style={{ x: g3ParallaxX, y: g3ParallaxY, willChange: 'transform' }}
+          style={{
+            x: g3ParallaxX,
+            y: g3ParallaxY,
+            rotateX: g3RotX,
+            rotateY: g3RotY,
+            transformOrigin: 'center center',
+            transformStyle: 'preserve-3d',
+            willChange: 'transform',
+          }}
         >
           <DrawnRibbon
             d="M9.49331 0.530801L1054.49 65.2655L1034.99 286.531H406.993V263.531H287.493L247.493 286.531H29.5073L0.507292 257.531L9.49331 0.530801Z"
@@ -422,8 +499,10 @@ export function Block3Frame8168({ scrollYProgress }: Block3Frame8168Props) {
             height={287}
             className="absolute left-[154.11px] top-[524.59px] h-[435.417px] w-[1604.629px]"
             scrollYProgress={scrollYProgress}
-            start={0.89}
-            end={0.96}
+            start={0.785}
+            end={0.825}
+            exitStart={0.9}
+            exitEnd={0.922}
             nodeId="93:215"
           />
 
@@ -434,8 +513,10 @@ export function Block3Frame8168({ scrollYProgress }: Block3Frame8168Props) {
             rotateClass="rotate-[2.78deg]"
             pClassName="relative w-[643.193px] text-[53.285px] font-semibold uppercase leading-[1.08]"
             scrollYProgress={scrollYProgress}
-            start={0.94}
-            end={0.975}
+            start={0.81}
+            end={0.835}
+            exitStart={0.898}
+            exitEnd={0.912}
             nodeId="93:219"
           />
           <DrawnText
@@ -444,8 +525,10 @@ export function Block3Frame8168({ scrollYProgress }: Block3Frame8168Props) {
             rotateClass="rotate-[2.78deg]"
             pClassName="relative w-[643.193px] text-[53.285px] font-normal uppercase leading-[1.08]"
             scrollYProgress={scrollYProgress}
-            start={0.955}
-            end={0.995}
+            start={0.82}
+            end={0.845}
+            exitStart={0.896}
+            exitEnd={0.91}
             nodeId="93:220"
           />
 

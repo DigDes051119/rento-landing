@@ -3282,6 +3282,7 @@ function createEngine(): GlassEngine | null {
     'pointermove',
     (e) => {
       if (e.pointerType !== 'mouse') return
+      if (e.clientY > 140) { if (pointer.active) { pointer.active = false; wake() } return }
       pointer.x = e.clientX
       pointer.y = e.clientY
       pointer.active = true
