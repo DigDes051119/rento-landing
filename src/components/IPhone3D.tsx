@@ -16,46 +16,6 @@ interface IPhoneModelProps {
   scrollYProgress?: MotionValue<number>;
 }
 
-function useTransparentTexture(src: string) {
-  const [texture, setTexture] = useState<THREE.Texture | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.src = src;
-    img.onload = () => {
-      if (!active) return;
-      const maxDim = 512;
-      const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.max(1, Math.round(img.width * scale));
-      canvas.height = Math.max(1, Math.round(img.height * scale));
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-      const d = imageData.data;
-      // Remove solid black background from JPEG stickers
-      for (let i = 0; i < d.length; i += 4) {
-        if (d[i] < 24 && d[i + 1] < 24 && d[i + 2] < 24) {
-          d[i + 3] = 0;
-        }
-      }
-      ctx.putImageData(imageData, 0, 0);
-      const tex = new THREE.CanvasTexture(canvas);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.needsUpdate = true;
-      setTexture(tex);
-    };
-    return () => {
-      active = false;
-    };
-  }, [src]);
-
-  return texture;
-}
-
 const DRAW_VERTEX_SHADER = `
   varying vec2 vUv;
   void main() {
@@ -126,10 +86,10 @@ function IPhoneModel({ scrollYProgress }: IPhoneModelProps) {
   const sideLineLeft2 = useTexture('/images/side-line-left-2.png');
   const sideLineRight2 = useTexture('/images/side-line-right-2.png');
 
-  const stickerHelmet = useTransparentTexture('/images/stickers/helmet.jpg');
-  const stickerBoots = useTransparentTexture('/images/stickers/boots.jpg');
-  const stickerSkis = useTexture('/images/stickers/skis.png');
-  const stickerGoggles = useTexture('/images/stickers/goggles.png');
+  const stickerHelmet = useTexture('/images/stickers/helmet.webp');
+  const stickerBoots = useTexture('/images/stickers/boots.webp');
+  const stickerSkis = useTexture('/images/stickers/skis.webp');
+  const stickerGoggles = useTexture('/images/stickers/goggles.webp');
 
   const screenBounds = useMemo(() => {
     const box = new THREE.Box3().setFromObject(scene);
@@ -254,6 +214,14 @@ function IPhoneModel({ scrollYProgress }: IPhoneModelProps) {
     sideLineLeft.needsUpdate = true;
     sideLineRight.colorSpace = THREE.SRGBColorSpace;
     sideLineRight.needsUpdate = true;
+    stickerHelmet.colorSpace = THREE.SRGBColorSpace;
+    stickerHelmet.needsUpdate = true;
+    stickerBoots.colorSpace = THREE.SRGBColorSpace;
+    stickerBoots.needsUpdate = true;
+    stickerSkis.colorSpace = THREE.SRGBColorSpace;
+    stickerSkis.needsUpdate = true;
+    stickerGoggles.colorSpace = THREE.SRGBColorSpace;
+    stickerGoggles.needsUpdate = true;
 
     scene.traverse((child) => {
       if ((child as THREE.Mesh).isMesh) {
@@ -650,8 +618,10 @@ useTexture.preload([
   '/images/side-line-right.png',
   '/images/side-line-left-2.png',
   '/images/side-line-right-2.png',
-  '/images/stickers/skis.png',
-  '/images/stickers/goggles.png',
+  '/images/stickers/helmet.webp',
+  '/images/stickers/boots.webp',
+  '/images/stickers/skis.webp',
+  '/images/stickers/goggles.webp',
 ]);
 
 interface IPhone3DProps {

@@ -28,27 +28,16 @@ export default function App() {
   useEffect(() => {
     // Dock loader logo directly into header pill after drawing completes
     const dockTimer = window.setTimeout(() => setLogoDocked(true), 3400);
-    // Prefetch 3D chunk + model/textures once loader finishes
+    // Start downloading 3D chunk + preloading model/textures early during the lightweight SVG loader
     const prefetchTimer = window.setTimeout(() => {
-      const run = () => {
-        loadIPhone3D();
-      };
-      if ('requestIdleCallback' in window) {
-        window.requestIdleCallback(run, { timeout: 2000 });
-      } else {
-        run();
-      }
-    }, 4000);
-    // Warm up lightweight 3D iPhone during idle time after hero entrance settles (or immediately on scroll)
+      loadIPhone3D();
+    }, 900);
+    // Pre-mount & compile lightweight WebGL iPhone right after hero entrance finishes (or immediately on scroll)
     const warmTimer = window.setTimeout(() => {
-      if ('requestIdleCallback' in window) {
-        window.requestIdleCallback(() => setMount3D(true), { timeout: 1500 });
-      } else {
-        setMount3D(true);
-      }
-    }, 8500);
+      setMount3D(true);
+    }, 6200);
     const unsub = scrollYProgress.on('change', (v) => {
-      if (v > 0.005) {
+      if (v > 0.001) {
         loadIPhone3D();
         setMount3D(true);
       }
