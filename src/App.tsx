@@ -5,6 +5,7 @@ import { LogoDrawLoader } from './components/LogoDrawLoader';
 import { HeroFrame42 } from './sections/HeroFrame42';
 import { Block3Frame8168 } from './sections/Block3Frame8168';
 import { Block4Frame106122 } from './sections/Block4Frame106122';
+import { Block5Frame129122 } from './sections/Block5Frame129122';
 import { BottomEdgeWarp } from './components/BottomEdgeWarp';
 import { LiquidGlassHeader } from './components/LiquidGlassHeader';
 
@@ -15,12 +16,15 @@ const IPhone3D = lazy(() =>
 
 export default function App() {
   const { scrollYProgress } = useScroll();
-  // Map Blocks 1-3 to [0..0.72] (~972vh) and Block 4 to [0.675..1.0] (~438vh)
+  // Map Blocks 1-3 to [0..0.442] (~972vh), Block 4 to [0.413..0.716] (~667vh), Block 5 to [0.71..1.0] (~638vh)
   const b123Progress = useTransform(scrollYProgress, (v) =>
-    Math.min(1, v / 0.72)
+    Math.min(1, v / 0.442)
   );
   const b4Progress = useTransform(scrollYProgress, (v) =>
-    Math.min(1, Math.max(0, (v - 0.675) / 0.325))
+    Math.min(1, Math.max(0, (v - 0.413) / 0.303))
+  );
+  const b5Progress = useTransform(scrollYProgress, (v) =>
+    Math.min(1, Math.max(0, (v - 0.71) / 0.29))
   );
   const [mount3D, setMount3D] = useState(false);
   const [logoDocked, setLogoDocked] = useState(false);
@@ -70,7 +74,7 @@ export default function App() {
       <LiquidGlassHeader logoDocked={logoDocked} />
       <BottomEdgeWarp />
       <main data-glass-ignore="" className="bg-white text-slate-900">
-        <div className="relative h-[1350vh]">
+        <div className="relative h-[2200vh]">
           <div className="sticky top-0 h-screen w-screen overflow-hidden">
             {/* Hero block */}
             <div className="relative z-0 h-full w-full">
@@ -80,8 +84,11 @@ export default function App() {
             {/* Block 3 (Figma 93:211 -> 94:234 -> 95:250) below plastic textures and 3D iPhone */}
             <Block3Frame8168 scrollYProgress={b123Progress} />
 
-            {/* Block 4 (Figma 106:122 -> 112:140 -> 112:332 -> 113:374 -> 113:414) */}
+            {/* Block 4 (Figma 106:122 -> 112:140 -> 112:332 -> 113:374 -> 113:414 -> reverse draw-out) */}
             <Block4Frame106122 scrollYProgress={b4Progress} />
+
+            {/* Block 5 (Figma 129:122) */}
+            <Block5Frame129122 scrollYProgress={b5Progress} />
 
             {/* Persistent alternating plastic textures above ribbons & hero, below 3D iPhone */}
             <div

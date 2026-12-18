@@ -28,14 +28,18 @@ const CARDS = [
     viewBox: '0 0 449.49 892.587',
     outlineD:
       'M447.99 270.261V46.261L38.5407 1.67222V93.761L20.99 159.261V806.261L447.99 890.761V715.761L421.061 633.761V370.761L447.99 270.261Z',
-    start: 0.02,
-    outlineEnd: 0.06,
-    end: 0.14,
+    start: 0.015,
+    outlineEnd: 0.045,
+    end: 0.11,
     // Pop-up window & target Y offsets (relative to intro top 422.41px)
-    popStart: 0.22,
-    popPeak: 0.28,
-    popHoldEnd: 0.37,
-    popDownEnd: 0.42,
+    popStart: 0.17,
+    popPeak: 0.22,
+    popHoldEnd: 0.29,
+    popDownEnd: 0.33,
+    // Reverse draw-out window (after all cards rise back up)
+    exitStart: 0.92,
+    exitOutlineStart: 0.96,
+    exitEnd: 0.99,
     raisedY: -321.5, // top -> 100.91px
     dockedY: 314.6, // top -> 737px when another card is active
     px: 6,
@@ -69,13 +73,16 @@ const CARDS = [
     viewBox: '0 0 452 936.007',
     outlineD:
       'M27.2231 296.648L1.5 392.648V609.148L27.2231 705.148V924.148H422.365V723.148L450.5 618.148V1.64843L27.2231 41.6484V296.648Z',
-    start: 0.04,
-    outlineEnd: 0.08,
-    end: 0.16,
-    popStart: 0.41,
-    popPeak: 0.47,
-    popHoldEnd: 0.56,
-    popDownEnd: 0.61,
+    start: 0.03,
+    outlineEnd: 0.06,
+    end: 0.125,
+    popStart: 0.32,
+    popPeak: 0.37,
+    popHoldEnd: 0.44,
+    popDownEnd: 0.48,
+    exitStart: 0.88,
+    exitOutlineStart: 0.92,
+    exitEnd: 0.95,
     raisedY: -296, // top -> 94px
     dockedY: 325, // top -> 715px when another card is active
     px: 7,
@@ -110,13 +117,16 @@ const CARDS = [
     viewBox: '0 0 458.5 872.092',
     outlineD:
       'M457 1.59225L30 27.0923V196.092V596.229L1.5 702.592V870.592H114.5H415.736L436.77 792.092V425.092L457 349.592V1.59225Z',
-    start: 0.06,
-    outlineEnd: 0.1,
-    end: 0.18,
-    popStart: 0.6,
-    popPeak: 0.66,
-    popHoldEnd: 0.75,
-    popDownEnd: 0.8,
+    start: 0.045,
+    outlineEnd: 0.075,
+    end: 0.14,
+    popStart: 0.47,
+    popPeak: 0.52,
+    popHoldEnd: 0.59,
+    popDownEnd: 0.63,
+    exitStart: 0.84,
+    exitOutlineStart: 0.88,
+    exitEnd: 0.91,
     raisedY: -519.5, // top -> 105px
     dockedY: 104, // top -> 728.5px when another card is active
     px: 8,
@@ -151,13 +161,16 @@ const CARDS = [
     viewBox: '0 0 445.129 892.21',
     outlineD:
       'M16.3712 890.576L443.371 842.576L427.16 751.576V387.076L443.371 326.576V1.57563L16.6391 22.5756V412.076L1.5 468.576V835.076L16.3712 890.576Z',
-    start: 0.08,
-    outlineEnd: 0.12,
-    end: 0.2,
-    popStart: 0.79,
-    popPeak: 0.85,
-    popHoldEnd: 1.1, // stays raised at the end of scroll
-    popDownEnd: 1.2,
+    start: 0.06,
+    outlineEnd: 0.09,
+    end: 0.155,
+    popStart: 0.62,
+    popPeak: 0.67,
+    popHoldEnd: 0.74,
+    popDownEnd: 0.78,
+    exitStart: 0.8,
+    exitOutlineStart: 0.84,
+    exitEnd: 0.87,
     raisedY: -467, // top -> 96px
     dockedY: 131, // top -> 694px when another card is active
     px: 9,
@@ -192,6 +205,8 @@ interface DrawnCardLineProps {
   scrollYProgress: MotionValue<number>;
   start: number;
   end: number;
+  exitStart: number;
+  exitEnd: number;
   index: number;
 }
 
@@ -201,14 +216,21 @@ function DrawnCardLine({
   scrollYProgress,
   start,
   end,
+  exitStart,
+  exitEnd,
   index,
 }: DrawnCardLineProps) {
   const visibility = useTransform(scrollYProgress, (v) =>
-    v <= start ? 'hidden' : 'visible'
+    v <= start || v >= exitEnd ? 'hidden' : 'visible'
   );
 
   const clipPath = useTransform(scrollYProgress, (v) => {
-    const t = Math.min(1, Math.max(0, (v - start) / (end - start)));
+    const enterT = Math.min(1, Math.max(0, (v - start) / (end - start)));
+    const exitT =
+      v <= exitStart
+        ? 1
+        : Math.max(0, 1 - (v - exitStart) / (exitEnd - exitStart));
+    const t = Math.min(enterT, exitT);
     if (t >= 0.999) return 'none';
     const pct = ((1 - t) * 100).toFixed(1);
     if (index % 2 === 0) {
@@ -253,7 +275,23 @@ function DrawnCard({
   const [innerLines, setInnerLines] = useState<string[]>([]);
   const videoRef = useRef<HTMLVideoElement>(null);
   const shapeId = 'card-shape-' + useId().replace(/:/g, '');
+  const markerMaskId = 'card-marker-' + useId().replace(/:/g, '');
   const [, , vbW, vbH] = card.viewBox.split(' ').map(Number);
+
+  // Back-and-forth diagonal comic marker stroke path covering the card's exact viewBox
+  const cardMarkerPath = [
+    `M ${(-vbW * 0.1).toFixed(1)} ${(vbH * 0.08).toFixed(1)}`,
+    `L ${(vbW * 0.45).toFixed(1)} ${(-vbH * 0.06).toFixed(1)}`,
+    `L ${(-vbW * 0.1).toFixed(1)} ${(vbH * 0.34).toFixed(1)}`,
+    `L ${(vbW * 1.1).toFixed(1)} ${(vbH * 0.04).toFixed(1)}`,
+    `L ${(-vbW * 0.1).toFixed(1)} ${(vbH * 0.62).toFixed(1)}`,
+    `L ${(vbW * 1.1).toFixed(1)} ${(vbH * 0.34).toFixed(1)}`,
+    `L ${(-vbW * 0.1).toFixed(1)} ${(vbH * 0.92).toFixed(1)}`,
+    `L ${(vbW * 1.1).toFixed(1)} ${(vbH * 0.66).toFixed(1)}`,
+    `L ${(vbW * 0.25).toFixed(1)} ${(vbH * 1.08).toFixed(1)}`,
+    `L ${(vbW * 1.1).toFixed(1)} ${(vbH * 0.94).toFixed(1)}`,
+  ].join(' ');
+  const cardMarkerStroke = Math.max(vbW * 0.58, vbH * 0.26);
 
   useEffect(() => {
     let active = true;
@@ -318,10 +356,15 @@ function DrawnCard({
     return unsub;
   }, [scrollYProgress]);
 
-  // Docked amount once the pop-up sequence begins (v >= 0.22)
-  const seqAmt = useTransform(scrollYProgress, (v) =>
-    easeInOutCubic(Math.min(1, Math.max(0, (v - 0.22) / 0.06)))
-  );
+  // Docked amount once the pop-up sequence begins [0.17..0.22], then rises back up after Card 4 [0.74..0.79]
+  const seqAmt = useTransform(scrollYProgress, (v) => {
+    const enter = easeInOutCubic(Math.min(1, Math.max(0, (v - 0.17) / 0.05)));
+    const exit =
+      v <= 0.74
+        ? 1
+        : easeInOutCubic(Math.max(0, 1 - (v - 0.74) / 0.05));
+    return enter * exit;
+  });
 
   // Combined Y: intro (0) -> dockedY when another card is active -> raisedY when this card is active
   const cardSlideY = useTransform(
@@ -349,32 +392,50 @@ function DrawnCard({
     }
   );
 
-  // Hide completely before its turn begins
+  // Hide completely before its turn begins and after reverse draw-out completes
   const visibility = useTransform(scrollYProgress, (v) =>
-    v <= card.start ? 'hidden' : 'visible'
+    v <= card.start || v >= card.exitEnd ? 'hidden' : 'visible'
   );
 
-  // Phase 1: crisp comic outline draws around the card perimeter, followed by soft blue fill
-  const outlineLength = useTransform(scrollYProgress, (v) =>
-    Math.min(1, Math.max(0, (v - card.start) / (card.outlineEnd - card.start)))
-  );
+  // Phase 1: crisp comic outline draws around the card perimeter, followed by soft blue fill; reverses on exit
+  const outlineLength = useTransform(scrollYProgress, (v) => {
+    const enter = Math.min(
+      1,
+      Math.max(0, (v - card.start) / (card.outlineEnd - card.start))
+    );
+    const exit =
+      v <= card.exitOutlineStart
+        ? 1
+        : Math.max(
+            0,
+            1 -
+              (v - card.exitOutlineStart) /
+                (card.exitEnd - card.exitOutlineStart)
+          );
+    return Math.min(enter, exit);
+  });
   const fillOpacity = useTransform(scrollYProgress, (v) => {
     const mid = card.start + (card.outlineEnd - card.start) * 0.5;
-    return Math.min(1, Math.max(0, (v - mid) / (card.outlineEnd - mid))) * 0.05;
+    const enter = Math.min(1, Math.max(0, (v - mid) / (card.outlineEnd - mid)));
+    const exitMid =
+      card.exitOutlineStart + (card.exitEnd - card.exitOutlineStart) * 0.5;
+    const exit =
+      v <= card.exitOutlineStart
+        ? 1
+        : Math.max(
+            0,
+            1 - (v - card.exitOutlineStart) / (exitMid - card.exitOutlineStart)
+          );
+    return Math.min(enter, exit) * 0.05;
   });
 
-  // Photo drawing reveal inside the card as it rises (diagonal top-down comic wipe)
+  // Video drawing reveal inside the card as it rises (realistic back-and-forth comic marker strokes)
   const photoVisibility = useTransform(activeAmt, (a) =>
     a <= 0.05 ? 'hidden' : 'visible'
   );
-  const photoClip = useTransform(activeAmt, (a) => {
-    const t = Math.min(1, Math.max(0, (a - 0.15) / 0.85));
-    if (t >= 0.999) return 'none';
-    const sweep = t * 120;
-    const leftY = Math.min(100, sweep);
-    const rightY = Math.max(0, Math.min(100, sweep - 20));
-    return `polygon(0% 0%, 100% 0%, 100% ${rightY.toFixed(1)}%, 0% ${leftY.toFixed(1)}%)`;
-  });
+  const photoDrawLength = useTransform(activeAmt, (a) =>
+    Math.min(1, Math.max(0, (a - 0.12) / 0.88))
+  );
 
   // Associated text beside the raised card (diagonal draw-in & draw-out)
   const textVisibility = useTransform(activeAmt, (a) =>
@@ -427,11 +488,19 @@ function DrawnCard({
             />
           </svg>
 
-          {/* Each individual line on the card draws separately in sequence after the card appears */}
+          {/* Each individual line on the card draws separately in sequence after the card appears, and reverses on exit */}
           {innerLines.map((d, idx) => {
             const step = linesWindow / lineCount;
             const lineStart = card.outlineEnd + idx * step * 0.85;
             const lineEnd = Math.min(card.end, lineStart + step * 1.15);
+            const exitLinesWindow = card.exitOutlineStart - card.exitStart;
+            const exitStep = exitLinesWindow / lineCount;
+            const revIdx = lineCount - 1 - idx;
+            const lineExitStart = card.exitStart + revIdx * exitStep * 0.85;
+            const lineExitEnd = Math.min(
+              card.exitOutlineStart,
+              lineExitStart + exitStep * 1.15
+            );
             return (
               <DrawnCardLine
                 key={idx}
@@ -440,41 +509,57 @@ function DrawnCard({
                 scrollYProgress={scrollYProgress}
                 start={lineStart}
                 end={lineEnd}
+                exitStart={lineExitStart}
+                exitEnd={lineExitEnd}
                 index={idx}
               />
             );
           })}
         </div>
 
-        {/* Comic 12fps WebM video illustration drawing in inside the card when raised */}
+        {/* Comic 12fps WebM video illustration drawing in with realistic marker strokes inside the card */}
         <motion.div
           className={`pointer-events-none absolute ${card.insetClass}`}
-          style={{
-            visibility: photoVisibility,
-            clipPath: photoClip,
-          }}
+          style={{ visibility: photoVisibility }}
         >
-          <svg width="0" height="0" className="absolute" aria-hidden="true">
+          <svg
+            viewBox={card.viewBox}
+            preserveAspectRatio="none"
+            className="block size-full overflow-hidden"
+            xmlns="http://www.w3.org/2000/svg"
+          >
             <defs>
-              <clipPath id={shapeId} clipPathUnits="objectBoundingBox">
-                <path
-                  d={card.outlineD}
-                  transform={`scale(${1 / vbW} ${1 / vbH})`}
-                />
+              <clipPath id={shapeId}>
+                <path d={card.outlineD} />
               </clipPath>
+              <mask id={markerMaskId}>
+                <rect width={vbW} height={vbH} fill="black" />
+                <motion.path
+                  d={cardMarkerPath}
+                  fill="none"
+                  stroke="white"
+                  strokeWidth={cardMarkerStroke}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  style={{ pathLength: photoDrawLength }}
+                />
+              </mask>
             </defs>
+            <g clipPath={`url(#${shapeId})`} mask={`url(#${markerMaskId})`}>
+              <foreignObject x="0" y="0" width={vbW} height={vbH}>
+                <video
+                  ref={videoRef}
+                  src={card.videoSrc}
+                  muted
+                  loop
+                  playsInline
+                  preload="none"
+                  aria-label={card.title}
+                  className="block size-full max-w-none object-cover"
+                />
+              </foreignObject>
+            </g>
           </svg>
-          <video
-            ref={videoRef}
-            src={card.videoSrc}
-            muted
-            loop
-            playsInline
-            preload="none"
-            aria-label={card.title}
-            className="block size-full max-w-none object-cover"
-            style={{ clipPath: `url(#${shapeId})` }}
-          />
         </motion.div>
       </motion.div>
 
@@ -567,28 +652,28 @@ export function Block4Frame106122({ scrollYProgress }: Block4Frame106122Props) {
   }, [rawMouseX, rawMouseY, clock, scrollYProgress]);
 
   const blockDisplay = useTransform(scrollYProgress, (v) =>
-    v <= 0.001 ? 'none' : 'flex'
+    v <= 0.001 || v >= 0.995 ? 'none' : 'flex'
   );
 
-  // Intro titles zoom out from shared right vanishing point [0.02..0.12], then fade out when Card 1 pops up [0.21..0.26]
+  // Intro titles zoom out from shared right vanishing point [0.015..0.095], then fade out when Card 1 pops up [0.16..0.20]
   const title1Opacity = useTransform(scrollYProgress, (v) => {
-    const enter = Math.min(1, Math.max(0, (v - 0.02) / 0.045));
-    const exit = v <= 0.21 ? 1 : Math.max(0, 1 - (v - 0.21) / 0.045);
+    const enter = Math.min(1, Math.max(0, (v - 0.015) / 0.035));
+    const exit = v <= 0.16 ? 1 : Math.max(0, 1 - (v - 0.16) / 0.035);
     return enter * exit;
   });
   const title1Scale = useTransform(scrollYProgress, (v) => {
-    const t = Math.min(1, Math.max(0, (v - 0.02) / 0.1));
+    const t = Math.min(1, Math.max(0, (v - 0.015) / 0.08));
     const eased = 1 - Math.pow(1 - t, 3);
     return 0.04 + eased * 0.96;
   });
 
   const title2Opacity = useTransform(scrollYProgress, (v) => {
-    const enter = Math.min(1, Math.max(0, (v - 0.05) / 0.045));
-    const exit = v <= 0.21 ? 1 : Math.max(0, 1 - (v - 0.21) / 0.045);
+    const enter = Math.min(1, Math.max(0, (v - 0.04) / 0.035));
+    const exit = v <= 0.16 ? 1 : Math.max(0, 1 - (v - 0.16) / 0.035);
     return enter * exit;
   });
   const title2Scale = useTransform(scrollYProgress, (v) => {
-    const t = Math.min(1, Math.max(0, (v - 0.05) / 0.1));
+    const t = Math.min(1, Math.max(0, (v - 0.04) / 0.08));
     const eased = 1 - Math.pow(1 - t, 3);
     return 0.04 + eased * 0.96;
   });
