@@ -5,6 +5,24 @@ interface SmoothScrollProps {
   children: ReactNode;
 }
 
+let activeLenis: Lenis | null = null;
+
+export function scrollToImmediate(top: number) {
+  if (activeLenis) {
+    activeLenis.scrollTo(top, { immediate: true, force: true });
+  } else {
+    window.scrollTo({ top, behavior: 'auto' });
+  }
+}
+
+export function scrollToSmooth(top: number, duration = 0.55) {
+  if (activeLenis) {
+    activeLenis.scrollTo(top, { duration });
+  } else {
+    window.scrollTo({ top, behavior: 'smooth' });
+  }
+}
+
 export function SmoothScroll({ children }: SmoothScrollProps) {
   useEffect(() => {
     const lenis = new Lenis({
@@ -12,6 +30,7 @@ export function SmoothScroll({ children }: SmoothScrollProps) {
       easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
       smoothWheel: true,
     });
+    activeLenis = lenis;
 
     let rafId = 0;
     function raf(time: number) {
@@ -23,6 +42,7 @@ export function SmoothScroll({ children }: SmoothScrollProps) {
 
     return () => {
       cancelAnimationFrame(rafId);
+      if (activeLenis === lenis) activeLenis = null;
       lenis.destroy();
     };
   }, []);

@@ -1,62 +1,218 @@
-import { useState } from 'react';
-import { motion } from 'framer-motion';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { motion, useScroll } from 'framer-motion';
+import { Snowflake } from 'lucide-react';
 import { LOGO_PATHS } from './LogoDrawLoader';
 import {
   GlassButtonGroup,
   GlassButtonGroupItem,
 } from './liquid-glass/glass-button-group';
+import { GlassLayer } from './liquid-glass/glass-layer';
 
-const NAV_ITEMS = [
-  { value: 'home', label: 'Главная' },
-  { value: 'contacts', label: 'Контакты' },
-  { value: 'partners', label: 'Для партнеров' },
+export const NAV_ITEMS = [
+  {
+    value: 'home',
+    label: 'Главная',
+    entryProgress: 0,
+    settleProgress: 0,
+  },
+  {
+    value: 'advantages',
+    label: 'Преимущества',
+    entryProgress: 0.243,
+    settleProgress: 0.29,
+  },
+  {
+    value: 'problems',
+    label: 'Зачем Rento',
+    entryProgress: 0.365,
+    settleProgress: 0.408,
+  },
+  {
+    value: 'how-it-works',
+    label: 'Как это работает',
+    entryProgress: 0.615,
+    settleProgress: 0.647,
+  },
+  {
+    value: 'inventory',
+    label: 'Инвентарь',
+    entryProgress: 0.763,
+    settleProgress: 0.763,
+  },
+  {
+    value: 'faq',
+    label: 'FAQ',
+    entryProgress: 0.835,
+    settleProgress: 0.835,
+  },
+  {
+    value: 'book',
+    label: 'Запись',
+    entryProgress: 0.972,
+    settleProgress: 0.972,
+  },
 ] as const;
 
 type NavValue = (typeof NAV_ITEMS)[number]['value'];
 
+const LANG_ITEMS = ['RU', 'KG', 'EN'] as const;
+type LangValue = (typeof LANG_ITEMS)[number];
+
 interface LiquidGlassHeaderProps {
   logoDocked: boolean;
+  onNavigate?: (entryProgress: number, settleProgress: number) => void;
+  snowEnabled: boolean;
+  onToggleSnow: () => void;
 }
 
-export function LiquidGlassHeader({ logoDocked }: LiquidGlassHeaderProps) {
+export function LiquidGlassHeader({
+  logoDocked,
+  onNavigate,
+  snowEnabled,
+  onToggleSnow,
+}: LiquidGlassHeaderProps) {
   const [active, setActive] = useState<NavValue>('home');
+  const [menuPulse, setMenuPulse] = useState(0);
+  const [pillRect, setPillRect] = useState({ x: 4, width: 80 });
+  const menuGroupRef = useRef<HTMLDivElement>(null);
+  const menuPillRef = useRef<HTMLDivElement>(null);
+  const navBtnRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const navLockUntilRef = useRef(0);
+  const lastMenuMeasureRef = useRef(0);
+  const lastLangMeasureRef = useRef(0);
+
+  const [lang, setLang] = useState<LangValue>('RU');
+  const [langPulse, setLangPulse] = useState(0);
+  const langPillRef = useRef<HTMLDivElement>(null);
+  const activeLangIndex = LANG_ITEMS.indexOf(lang);
+
+  const { scrollYProgress } = useScroll();
+
+  useEffect(() => {
+    const unsub = scrollYProgress.on('change', (v) => {
+      if (performance.now() < navLockUntilRef.current) return;
+      let next: NavValue = 'home';
+      if (v >= 0.964) next = 'book';
+      else if (v >= 0.813) next = 'faq';
+      else if (v >= 0.755) next = 'inventory';
+      else if (v >= 0.611) next = 'how-it-works';
+      else if (v >= 0.356) next = 'problems';
+      else if (v >= 0.232) next = 'advantages';
+
+      setActive((prev) => {
+        if (prev !== next) setMenuPulse((p) => p + 1);
+        return next;
+      });
+    });
+    return () => unsub();
+  }, [scrollYProgress]);
+
+  useLayoutEffect(() => {
+    const updatePill = () => {
+      const idx = NAV_ITEMS.findIndex((item) => item.value === active);
+      const btn = navBtnRefs.current[idx];
+      if (!btn) return;
+      setPillRect({ x: btn.offsetLeft, width: btn.offsetWidth });
+    };
+    updatePill();
+    window.addEventListener('resize', updatePill);
+    return () => window.removeEventListener('resize', updatePill);
+  }, [active, logoDocked]);
+
+  const handleNavClick = (item: (typeof NAV_ITEMS)[number]) => {
+    navLockUntilRef.current = performance.now() + 900;
+    if (active !== item.value) {
+      setActive(item.value);
+      setMenuPulse((p) => p + 1);
+    }
+    if (onNavigate) {
+      onNavigate(item.entryProgress, item.settleProgress);
+    } else {
+      const maxScroll =
+        document.documentElement.scrollHeight - window.innerHeight;
+      window.scrollTo({
+        top: Math.max(0, item.settleProgress * maxScroll),
+        behavior: 'smooth',
+      });
+    }
+  };
 
   return (
     <header
       className="pointer-events-none fixed inset-x-0 top-5 z-[65] px-5 sm:px-8"
       style={{ fontFamily: "'Guidy', system-ui, sans-serif" }}
     >
-      <div className="mx-auto grid max-w-[1920px] grid-cols-[1fr_auto_1fr] items-center gap-4">
-        {/* Left corner: Navigation menu pill */}
+      <div className="mx-auto flex max-w-[1920px] items-center justify-between gap-3 2xl:grid 2xl:grid-cols-[1fr_auto_1fr] 2xl:gap-4">
+        {/* Left corner: Segmented navigation menu pill + separate "Для партнеров" pill */}
         <motion.div
           initial={{ opacity: 0, y: -14 }}
           animate={logoDocked ? { opacity: 1, y: 0 } : { opacity: 0, y: -14 }}
           transition={{ duration: 0.85, delay: 0.45, ease: [0.16, 1, 0.3, 1] }}
-          className="pointer-events-auto flex justify-start"
+          className="pointer-events-auto flex items-center justify-start gap-2.5"
         >
           <div className="rounded-full border border-white/65 bg-white/65 p-1.5 shadow-[0_6px_20px_rgba(0,125,228,0.06)] backdrop-blur-lg">
-            <GlassButtonGroup aria-label="Навигация" size="lg">
-              {NAV_ITEMS.map((item) => {
-                const isActive = active === item.value;
+            <div
+              ref={menuGroupRef}
+              role="radiogroup"
+              aria-label="Навигация"
+              data-glass-host=""
+              className="relative isolate inline-flex items-center gap-0.5 rounded-full bg-white/95 p-1 brightness-105"
+            >
+              <GlassLayer material="tinted" />
+
+              {/* Persistent WebGL2 liquid glass pill that glides smoothly between menu items */}
+              <motion.div
+                ref={menuPillRef}
+                aria-hidden="true"
+                data-glass-host=""
+                initial={false}
+                animate={{ x: pillRect.x, width: pillRect.width }}
+                transition={{
+                  type: 'spring',
+                  stiffness: 380,
+                  damping: 30,
+                  mass: 0.9,
+                }}
+                onUpdate={() => {
+                  const now = performance.now();
+                  if (now - lastMenuMeasureRef.current >= 90) {
+                    lastMenuMeasureRef.current = now;
+                    menuPillRef.current?.dispatchEvent(
+                      new Event('glass-measure')
+                    );
+                  }
+                }}
+                onAnimationComplete={() => {
+                  menuPillRef.current?.dispatchEvent(new Event('glass-measure'));
+                }}
+                className="pointer-events-none absolute top-1 left-0 z-10 h-12 rounded-full bg-[#007DE4]"
+              >
+                <GlassLayer material="tinted" pulse={menuPulse} />
+              </motion.div>
+
+              {NAV_ITEMS.map((item, idx) => {
+                const selected = active === item.value;
                 return (
-                  <GlassButtonGroup
+                  <button
                     key={item.value}
-                    className={
-                      isActive
-                        ? 'bg-[#007DE4] text-white brightness-105'
-                        : 'bg-white/95 text-slate-800 brightness-105'
-                    }
+                    ref={(el) => {
+                      navBtnRefs.current[idx] = el;
+                    }}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    onClick={() => handleNavClick(item)}
+                    className={`relative z-20 inline-flex h-12 cursor-pointer items-center justify-center rounded-full px-3 text-[13px] font-semibold whitespace-nowrap transition-colors duration-200 outline-none select-none focus-visible:ring-2 focus-visible:ring-[#3291FF] ${
+                      selected
+                        ? 'text-white'
+                        : 'text-slate-800 hover:text-slate-950'
+                    }`}
                   >
-                    <GlassButtonGroupItem
-                      className="h-12 px-3 text-sm"
-                      onClick={() => setActive(item.value)}
-                    >
-                      <span>{item.label}</span>
-                    </GlassButtonGroupItem>
-                  </GlassButtonGroup>
+                    {item.label}
+                  </button>
                 );
               })}
-            </GlassButtonGroup>
+            </div>
           </div>
         </motion.div>
 
@@ -121,13 +277,118 @@ export function LiquidGlassHeader({ logoDocked }: LiquidGlassHeaderProps) {
           </a>
         </div>
 
-        {/* Right corner: Store download buttons pill */}
+        {/* Right corner: Snowfall toggle pill + Language switcher & "Для партнеров" pill + Store download buttons pill */}
         <motion.div
           initial={{ opacity: 0, y: -14 }}
           animate={logoDocked ? { opacity: 1, y: 0 } : { opacity: 0, y: -14 }}
           transition={{ duration: 0.85, delay: 0.45, ease: [0.16, 1, 0.3, 1] }}
-          className="pointer-events-auto flex justify-end"
+          className="pointer-events-auto flex items-center justify-end gap-2.5"
         >
+          <div className="rounded-full border border-white/65 bg-white/65 p-1.5 shadow-[0_6px_20px_rgba(0,125,228,0.06)] backdrop-blur-lg">
+            <GlassButtonGroup aria-label="Снегопад" size="lg">
+              <GlassButtonGroup
+                className={
+                  snowEnabled
+                    ? 'bg-[#007DE4] text-white brightness-105'
+                    : 'bg-white/95 text-slate-800 brightness-105'
+                }
+              >
+                <GlassButtonGroupItem
+                  aria-pressed={snowEnabled}
+                  aria-label={
+                    snowEnabled ? 'Выключить снегопад' : 'Включить снегопад'
+                  }
+                  title={
+                    snowEnabled ? 'Выключить снегопад' : 'Включить снегопад'
+                  }
+                  className="h-12 w-12 px-0"
+                  onClick={onToggleSnow}
+                >
+                  <Snowflake className="h-5 w-5" />
+                </GlassButtonGroupItem>
+              </GlassButtonGroup>
+            </GlassButtonGroup>
+          </div>
+
+          <div className="flex items-center gap-2 rounded-full border border-white/65 bg-white/65 p-1.5 shadow-[0_6px_20px_rgba(0,125,228,0.06)] backdrop-blur-lg">
+            <div
+              role="radiogroup"
+              aria-label="Выбор языка"
+              data-glass-host=""
+              className="relative isolate inline-flex items-center gap-1 rounded-full bg-white/95 p-1 brightness-105"
+            >
+              <GlassLayer material="tinted" />
+
+              {/* Persistent WebGL2 liquid glass pill that glides smoothly without disappearing */}
+              <motion.div
+                ref={langPillRef}
+                aria-hidden="true"
+                data-glass-host=""
+                initial={false}
+                animate={{ x: activeLangIndex * 52 }}
+                transition={{
+                  type: 'spring',
+                  stiffness: 380,
+                  damping: 28,
+                  mass: 0.9,
+                }}
+                onUpdate={() => {
+                  const now = performance.now();
+                  if (now - lastLangMeasureRef.current >= 90) {
+                    lastLangMeasureRef.current = now;
+                    langPillRef.current?.dispatchEvent(
+                      new Event('glass-measure')
+                    );
+                  }
+                }}
+                onAnimationComplete={() => {
+                  langPillRef.current?.dispatchEvent(new Event('glass-measure'));
+                }}
+                className="pointer-events-none absolute top-1 left-1 z-10 h-12 w-12 rounded-full bg-[#007DE4]"
+              >
+                <GlassLayer material="tinted" pulse={langPulse} />
+              </motion.div>
+
+              {LANG_ITEMS.map((item) => {
+                const selected = lang === item;
+                return (
+                  <button
+                    key={item}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    onClick={() => {
+                      if (lang !== item) {
+                        setLang(item);
+                        setLangPulse((p) => p + 1);
+                      }
+                    }}
+                    className={`relative z-20 inline-flex h-12 w-12 cursor-pointer items-center justify-center rounded-full text-sm font-semibold whitespace-nowrap transition-colors duration-200 outline-none select-none focus-visible:ring-2 focus-visible:ring-[#3291FF] ${
+                      selected
+                        ? 'text-white'
+                        : 'text-slate-700 hover:text-slate-950'
+                    }`}
+                  >
+                    {item}
+                  </button>
+                );
+              })}
+            </div>
+
+            <GlassButtonGroup aria-label="Для партнеров" size="lg">
+              <GlassButtonGroup className="bg-white/95 text-slate-800 brightness-105">
+                <GlassButtonGroupItem
+                  className="h-12 px-3.5 text-[13px]"
+                  onClick={() => {
+                    window.location.hash = 'partners';
+                  }}
+                >
+                  <span>Для партнеров</span>
+                </GlassButtonGroupItem>
+              </GlassButtonGroup>
+            </GlassButtonGroup>
+          </div>
+
           <div className="rounded-full border border-white/65 bg-white/65 p-1.5 shadow-[0_6px_20px_rgba(0,125,228,0.06)] backdrop-blur-lg">
             <GlassButtonGroup aria-label="Скачать приложение" size="lg">
               <GlassButtonGroup className="bg-white/95 text-slate-900 brightness-105">

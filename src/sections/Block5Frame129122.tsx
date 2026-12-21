@@ -1,5 +1,6 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import {
+  animate,
   motion,
   useMotionValue,
   useSpring,
@@ -13,6 +14,8 @@ const BASE_HEIGHT = 1080;
 interface Block5Frame129122Props {
   /** Normalized 0..1 progress for Block 5 */
   scrollYProgress: MotionValue<number>;
+  /** Keeps Block 5 hidden while Block 6 is still finishing its exit animation */
+  suppressed?: boolean;
 }
 
 const BLUE_BARS = [
@@ -22,43 +25,43 @@ const BLUE_BARS = [
     className: 'absolute left-[133px] top-[196px] h-[112px] w-[783.5px]',
     openStart: 0.18,
     openEnd: 0.22,
-    closeStart: 0.3,
-    closeEnd: 0.34,
+    closeStart: 0.28,
+    closeEnd: 0.32,
   },
   {
     src: '/images/block-5/vector-69.svg',
     nodeId: '130:223',
     className: 'absolute left-[132px] top-[354px] h-[104px] w-[550.5px]',
-    openStart: 0.33,
-    openEnd: 0.37,
-    closeStart: 0.46,
-    closeEnd: 0.5,
+    openStart: 0.31,
+    openEnd: 0.35,
+    closeStart: 0.43,
+    closeEnd: 0.47,
   },
   {
     src: '/images/block-5/vector-70.svg',
     nodeId: '130:235-new',
     className: 'absolute left-[132px] top-[510px] h-[110px] w-[780px]',
-    openStart: 0.49,
-    openEnd: 0.53,
-    closeStart: 0.62,
-    closeEnd: 0.66,
+    openStart: 0.46,
+    openEnd: 0.5,
+    closeStart: 0.58,
+    closeEnd: 0.62,
   },
   {
     src: '/images/block-5/vector-71.svg',
     nodeId: '130:235',
     className: 'absolute left-[132.5px] top-[664px] h-[112px] w-[776px]',
-    openStart: 0.65,
-    openEnd: 0.69,
-    closeStart: 0.78,
-    closeEnd: 0.82,
+    openStart: 0.61,
+    openEnd: 0.65,
+    closeStart: 0.72,
+    closeEnd: 0.76,
   },
   {
     src: '/images/block-5/vector-70.svg',
     nodeId: '130:236',
     className: 'absolute left-[132px] top-[822px] h-[106px] w-[776px]',
-    openStart: 0.81,
-    openEnd: 0.85,
-    closeStart: 1.1, // stays open at the end of scroll
+    openStart: 0.75,
+    openEnd: 0.79,
+    closeStart: 1.1, // stays open until reverse 3D exit
     closeEnd: 1.2,
   },
 ] as const;
@@ -70,46 +73,46 @@ const STEP_ILLUSTRATIONS = [
     alt: 'Шаг 1 — Регистрация',
     inStart: 0.19,
     inEnd: 0.23,
-    outStart: 0.32,
-    outEnd: 0.36,
+    outStart: 0.3,
+    outEnd: 0.34,
     clipToBox: false,
   },
   {
     src: '/images/block-5/step-2.png',
     topSrc: '/images/block-5/step-2-top.png',
     alt: 'Шаг 2 — Выбор прокатной точки',
-    inStart: 0.34,
-    inEnd: 0.38,
-    outStart: 0.48,
-    outEnd: 0.52,
+    inStart: 0.32,
+    inEnd: 0.36,
+    outStart: 0.45,
+    outEnd: 0.49,
     clipToBox: false,
   },
   {
     src: '/images/block-5/step-3-new.png',
     topSrc: '/images/block-5/step-3-new-top.png',
     alt: 'Шаг 3 — Укажите параметры и комплект инвентаря',
-    inStart: 0.5,
-    inEnd: 0.54,
-    outStart: 0.64,
-    outEnd: 0.68,
+    inStart: 0.47,
+    inEnd: 0.51,
+    outStart: 0.6,
+    outEnd: 0.64,
     clipToBox: true,
   },
   {
     src: '/images/block-5/step-3.png',
     topSrc: '/images/block-5/step-3-top.png',
     alt: 'Шаг 4 — Онлайн-оплата брони',
-    inStart: 0.66,
-    inEnd: 0.7,
-    outStart: 0.8,
-    outEnd: 0.84,
+    inStart: 0.62,
+    inEnd: 0.66,
+    outStart: 0.74,
+    outEnd: 0.78,
     clipToBox: false,
   },
   {
     src: '/images/block-5/step-4.png',
     topSrc: '/images/block-5/step-4-top.png',
     alt: 'Шаг 5 — Сканирование QR-кода',
-    inStart: 0.82,
-    inEnd: 0.86,
+    inStart: 0.76,
+    inEnd: 0.8,
     outStart: 1.1,
     outEnd: 1.2,
     clipToBox: false,
@@ -281,13 +284,35 @@ function StepIllustration({
   );
 }
 
-export function Block5Frame129122({ scrollYProgress }: Block5Frame129122Props) {
+export function Block5Frame129122({
+  scrollYProgress,
+  suppressed = false,
+}: Block5Frame129122Props) {
   const [scale, setScale] = useState(1);
 
   const rawMouseX = useMotionValue(0);
   const rawMouseY = useMotionValue(0);
   const smoothX = useSpring(rawMouseX, { stiffness: 70, damping: 24, mass: 0.85 });
   const smoothY = useSpring(rawMouseY, { stiffness: 70, damping: 24, mass: 0.85 });
+  const reenterAmt = useMotionValue(suppressed ? 0 : 1);
+  const prevSuppressedRef = useRef(suppressed);
+
+  useEffect(() => {
+    const wasSuppressed = prevSuppressedRef.current;
+    prevSuppressedRef.current = suppressed;
+    if (suppressed) {
+      reenterAmt.set(0);
+      return;
+    }
+    if (wasSuppressed) {
+      reenterAmt.set(0);
+      const ctrl = animate(reenterAmt, 1, {
+        duration: 1.2,
+        ease: [0.22, 1, 0.36, 1],
+      });
+      return () => ctrl.stop();
+    }
+  }, [suppressed, reenterAmt]);
 
   useEffect(() => {
     const updateScale = () => {
@@ -310,20 +335,35 @@ export function Block5Frame129122({ scrollYProgress }: Block5Frame129122Props) {
   }, [rawMouseX, rawMouseY, scrollYProgress]);
 
   const blockDisplay = useTransform(scrollYProgress, (v) =>
-    v <= 0.001 ? 'none' : 'flex'
+    suppressed || v <= 0.001 || v >= 0.995 ? 'none' : 'flex'
   );
 
-  const blockOpacity = useTransform(scrollYProgress, (v) => {
-    if (v <= 0.001) return 0;
-    const t = Math.min(1, v / 0.08);
-    return 1 - Math.pow(1 - t, 3);
-  });
+  const blockOpacity = useTransform(
+    [scrollYProgress, reenterAmt],
+    ([v, ra]: number[]) => {
+      if (v <= 0.001 || v >= 0.995) return 0;
+      const enter = 1 - Math.pow(1 - Math.min(1, v / 0.08), 3);
+      const exit =
+        v <= 0.92 ? 1 : Math.max(0, 1 - (v - 0.92) / (0.995 - 0.92));
+      return enter * exit * Math.min(1, ra * 2.2);
+    }
+  );
 
-  // Wide-angle 3D perspective camera fly-in from high above onto the card lying on an invisible surface
-  const flyProgress = useTransform(scrollYProgress, (v) => {
-    const t = Math.min(1, Math.max(0, v / 0.18));
-    return 1 - Math.pow(1 - t, 3);
-  });
+  // Wide-angle 3D perspective camera fly-in from high above onto the card, then reverse 3D fly-out on scroll exit
+  const flyProgress = useTransform(
+    [scrollYProgress, reenterAmt],
+    ([v, ra]: number[]) => {
+      const enter = 1 - Math.pow(1 - Math.min(1, Math.max(0, v / 0.18)), 3);
+      const exit =
+        v <= 0.86
+          ? 1
+          : Math.pow(
+              Math.max(0, 1 - (v - 0.86) / (0.995 - 0.86)),
+              2.2
+            );
+      return enter * exit * ra;
+    }
+  );
 
   const perspectiveOrigin = useTransform(flyProgress, (p) => {
     const oy = 16 + p * 34; // camera descends from 16% (high above) to 50% (dead center)
