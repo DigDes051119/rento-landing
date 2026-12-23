@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { memo, useEffect, useId, useState } from 'react';
 import {
   motion,
   useMotionValue,
@@ -217,7 +217,9 @@ function DrawnText({
   );
 }
 
-export function Block3Frame8168({ scrollYProgress }: Block3Frame8168Props) {
+export const Block3Frame8168 = memo(function Block3Frame8168({
+  scrollYProgress,
+}: Block3Frame8168Props) {
   const [scale, setScale] = useState(1);
 
   // Smooth mouse parallax for ribbons + texts (active only when Block 3 is visible)
@@ -248,7 +250,8 @@ export function Block3Frame8168({ scrollYProgress }: Block3Frame8168Props) {
       setScale(Math.min(1, sx, sy));
     };
     const handleMouseMove = (e: MouseEvent) => {
-      if (scrollYProgress.get() < 0.6) return;
+      const v = scrollYProgress.get();
+      if (v < 0.55 || v >= 0.96) return;
       rawMouseX.set((e.clientX / window.innerWidth) * 2 - 1);
       rawMouseY.set((e.clientY / window.innerHeight) * 2 - 1);
     };
@@ -335,7 +338,6 @@ export function Block3Frame8168({ scrollYProgress }: Block3Frame8168Props) {
               rotateX: g1RotX,
               rotateY: g1RotY,
               transformOrigin: 'center center',
-              transformStyle: 'preserve-3d',
               willChange: 'transform',
             }}
           >
@@ -415,7 +417,6 @@ export function Block3Frame8168({ scrollYProgress }: Block3Frame8168Props) {
             rotateX: g2RotX,
             rotateY: g2RotY,
             transformOrigin: 'center center',
-            transformStyle: 'preserve-3d',
             willChange: 'transform',
           }}
         >
@@ -488,7 +489,6 @@ export function Block3Frame8168({ scrollYProgress }: Block3Frame8168Props) {
             rotateX: g3RotX,
             rotateY: g3RotY,
             transformOrigin: 'center center',
-            transformStyle: 'preserve-3d',
             willChange: 'transform',
           }}
         >
@@ -550,4 +550,4 @@ export function Block3Frame8168({ scrollYProgress }: Block3Frame8168Props) {
       </div>
     </motion.section>
   );
-}
+});

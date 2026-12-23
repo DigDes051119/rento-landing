@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { memo, useEffect, useId, useRef, useState } from 'react';
 import {
   animate,
   motion,
@@ -66,50 +66,71 @@ function DrawnMarkerSvg({
     Math.min(1, Math.max(0, (p - 0.9) / 0.1))
   );
 
-  const visibility = useTransform(scrollYProgress, (v) =>
-    v <= start ? 'hidden' : 'visible'
+  const getPhase = (p: number): 'hidden' | 'masked' | 'solid' =>
+    p <= 0.002 ? 'hidden' : p >= 0.995 ? 'solid' : 'masked';
+  const [phase, setPhase] = useState<'hidden' | 'masked' | 'solid'>(() =>
+    getPhase(drawProgress.get())
   );
+  useEffect(() => {
+    const sync = (p: number) => {
+      const next = getPhase(p);
+      setPhase((prev) => (prev === next ? prev : next));
+    };
+    sync(drawProgress.get());
+    return drawProgress.on('change', sync);
+  }, [drawProgress]);
+
+  if (phase === 'hidden') return null;
 
   return (
-    <motion.div className={wrapperClassName} style={{ visibility }}>
-      <svg
-        viewBox="0 0 1000 1000"
-        preserveAspectRatio="none"
-        overflow="visible"
-        className="block size-full"
-        xmlns="http://www.w3.org/2000/svg"
-      >
-        <defs>
-          <mask id={maskId}>
-            <rect width="1000" height="1000" fill="black" />
-            <motion.path
-              d={markerPath}
-              fill="none"
-              stroke="white"
-              strokeWidth={strokeWidth}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              style={{ pathLength: drawProgress }}
-            />
-            <motion.rect
-              width="1000"
-              height="1000"
-              fill="white"
-              style={{ opacity: fullFillOpacity }}
-            />
-          </mask>
-        </defs>
-        <image
-          href={src}
-          x="0"
-          y="0"
-          width="1000"
-          height="1000"
-          preserveAspectRatio="none"
-          mask={`url(#${maskId})`}
+    <div className={wrapperClassName}>
+      {phase === 'solid' ? (
+        <img
+          src={src}
+          alt=""
+          decoding="async"
+          className="block size-full max-w-none"
         />
-      </svg>
-    </motion.div>
+      ) : (
+        <svg
+          viewBox="0 0 1000 1000"
+          preserveAspectRatio="none"
+          overflow="visible"
+          className="block size-full"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <defs>
+            <mask id={maskId}>
+              <rect width="1000" height="1000" fill="black" />
+              <motion.path
+                d={markerPath}
+                fill="none"
+                stroke="white"
+                strokeWidth={strokeWidth}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                style={{ pathLength: drawProgress }}
+              />
+              <motion.rect
+                width="1000"
+                height="1000"
+                fill="white"
+                style={{ opacity: fullFillOpacity }}
+              />
+            </mask>
+          </defs>
+          <image
+            href={src}
+            x="0"
+            y="0"
+            width="1000"
+            height="1000"
+            preserveAspectRatio="none"
+            mask={`url(#${maskId})`}
+          />
+        </svg>
+      )}
+    </div>
   );
 }
 
@@ -408,7 +429,7 @@ function DrawnAccentLine({
   );
 }
 
-export function Block6Frame138405({
+export const Block6Frame138405 = memo(function Block6Frame138405({
   scrollYProgress,
   onVisibleChange,
   suppressed = false,
@@ -422,6 +443,7 @@ export function Block6Frame138405({
   const smoothY = useSpring(rawMouseY, { stiffness: 65, damping: 24, mass: 0.9 });
   const clock = useMotionValue(0);
   const playProgress = useMotionValue(0);
+  const prevResetRef = useRef(resetSignal);
 
   // Independent mouse parallax + subtle chaotic autonomous drift per element
   const leftTitleX = useTransform(
@@ -484,15 +506,22 @@ export function Block6Frame138405({
       const sy = window.innerHeight / BASE_HEIGHT;
       setScale(Math.min(1, sx, sy));
     };
+    const isLoopActive = () => {
+      const v = scrollYProgress.get();
+      return (
+        !suppressed &&
+        (playProgress.get() > 0.002 || (v > 0.005 && v < 0.92))
+      );
+    };
     const handleMouseMove = (e: MouseEvent) => {
-      if (scrollYProgress.get() <= 0.001) return;
+      if (!isLoopActive()) return;
       rawMouseX.set((e.clientX / window.innerWidth) * 2 - 1);
       rawMouseY.set((e.clientY / window.innerHeight) * 2 - 1);
     };
     let rafId = 0;
     let running = false;
     const tick = (time: number) => {
-      if (scrollYProgress.get() <= 0.001) {
+      if (!isLoopActive()) {
         running = false;
         return;
       }
@@ -501,7 +530,7 @@ export function Block6Frame138405({
     };
 
     const startLoop = () => {
-      if (!running && scrollYProgress.get() > 0.001) {
+      if (!running && isLoopActive()) {
         running = true;
         rafId = requestAnimationFrame(tick);
       }
@@ -509,6 +538,8 @@ export function Block6Frame138405({
 
     startLoop();
     const isInRange = (v: number) => !suppressed && v >= 0.01 && v < 0.9;
+    const isDirectJump = prevResetRef.current !== resetSignal;
+    prevResetRef.current = resetSignal;
     if (resetSignal && !isInRange(scrollYProgress.get())) {
       playProgress.stop();
       playProgress.set(0);
@@ -523,14 +554,18 @@ export function Block6Frame138405({
         onVisibleChange?.(true);
       }
       if (playProgress.get() < 1) {
+        if (isDirectJump && playProgress.get() < 0.04) {
+          playProgress.set(0.04);
+        }
         activeAnim = animate(playProgress, 1, {
-          duration: 4.2,
-          ease: 'easeInOut',
+          duration: isDirectJump ? 1.85 : 3.2,
+          ease: isDirectJump ? [0.22, 1, 0.36, 1] : 'easeInOut',
         });
       }
     }
 
     const unsubPlay = playProgress.on('change', (pp) => {
+      if (pp > 0.002 && !suppressed) startLoop();
       if (!entered && isVisible && pp <= 0.02) {
         isVisible = false;
         onVisibleChange?.(false);
@@ -538,7 +573,7 @@ export function Block6Frame138405({
     });
 
     const unsubScroll = scrollYProgress.on('change', (v) => {
-      if (v > 0.001 && v < 1) startLoop();
+      if (isLoopActive()) startLoop();
       if (isInRange(v) && !entered) {
         entered = true;
         if (!isVisible) {
@@ -1003,4 +1038,4 @@ export function Block6Frame138405({
       </div>
     </motion.section>
   );
-}
+});

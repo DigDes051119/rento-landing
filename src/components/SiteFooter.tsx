@@ -1,13 +1,15 @@
+import { memo } from 'react';
 import { motion } from 'framer-motion';
 import { LOGO_PATHS } from './LogoDrawLoader';
 import { NAV_ITEMS } from './LiquidGlassHeader';
-import { GlassLayer } from './liquid-glass/glass-layer';
 
 interface SiteFooterProps {
   onNavigate: (entryProgress: number, settleProgress: number) => void;
 }
 
-export function SiteFooter({ onNavigate }: SiteFooterProps) {
+export const SiteFooter = memo(function SiteFooter({
+  onNavigate,
+}: SiteFooterProps) {
   return (
     <footer
       className="relative z-[45] overflow-hidden bg-transparent pb-8 pt-6"
@@ -20,15 +22,10 @@ export function SiteFooter({ onNavigate }: SiteFooterProps) {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.15 }}
           transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
-          className="rounded-[64px] border border-white/65 bg-white/65 p-2 shadow-[0_10px_32px_rgba(0,125,228,0.08)] backdrop-blur-lg"
+          className="rounded-[64px] border border-white/65 bg-white/65 p-2 shadow-[0_10px_32px_rgba(0,125,228,0.08)] backdrop-blur-md"
         >
-          {/* Inner WebGL2 Liquid Glass body */}
-          <div
-            data-glass-host=""
-            className="relative rounded-[56px] bg-white/95 px-8 py-9 brightness-105 sm:px-14 sm:py-11"
-          >
-            <GlassLayer material="tinted" swell={false} />
-
+          {/* Inner liquid-glass body (pure GPU-composited specular rim & bevel, zero oversized WebGL framebuffer) */}
+          <div className="relative rounded-[56px] border border-white/90 bg-white/95 px-8 py-9 brightness-105 shadow-[inset_0_1.5px_1px_rgba(255,255,255,0.98),inset_0_-2px_8px_rgba(0,125,228,0.06),0_4px_14px_rgba(15,23,42,0.04)] sm:px-14 sm:py-11">
             <div className="relative z-20">
               {/* Main footer content inside the glass pill */}
               <div className="flex flex-col justify-between gap-8 border-b border-slate-200/70 pb-7 lg:flex-row lg:items-center">
@@ -64,7 +61,7 @@ export function SiteFooter({ onNavigate }: SiteFooterProps) {
                       href="#book"
                       onClick={(e) => {
                         e.preventDefault();
-                        onNavigate(0.972, 0.972);
+                        onNavigate(0.97, 0.97);
                       }}
                       className="inline-flex h-11 items-center justify-center rounded-full bg-[#007DE4] px-6 text-[16px] font-semibold text-white transition hover:brightness-110"
                     >
@@ -175,4 +172,4 @@ export function SiteFooter({ onNavigate }: SiteFooterProps) {
       </div>
     </footer>
   );
-}
+});

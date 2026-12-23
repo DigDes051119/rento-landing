@@ -25,39 +25,45 @@ const IPhone3D = lazy(() =>
 
 export default function App() {
   const { scrollYProgress } = useScroll();
-  // Map Blocks 1-3 to [0..0.381] (~971vh), Block 4 to [0.356..0.618] (~668vh), Block 5 to [0.611..0.753] (~362vh), Block 6 to [0.755..0.814] (~150vh), Block 7 (FAQ) to [0.813..0.965] (~388vh), Block 8 (CTA) to [0.964..1.0] (~92vh, 1 scroll to footer)
+  // Map Blocks 1-3 to [0..0.422] (~971vh), Block 4 to [0.395..0.685] (~667vh), Block 5 to [0.678..0.835] (~361vh), Block 6 to [0.837..0.903] (~152vh), Block 7 (FAQ) to [0.901..0.962] (~140vh), Block 8 (CTA) to [0.961..1.0] (~90vh, 1 scroll to footer)
   const b123Progress = useTransform(scrollYProgress, (v) =>
-    Math.min(1, v / 0.381)
+    Math.min(1, v / 0.422)
   );
   const b4Progress = useTransform(scrollYProgress, (v) =>
-    Math.min(1, Math.max(0, (v - 0.356) / 0.262))
+    Math.min(1, Math.max(0, (v - 0.395) / 0.29))
   );
   const b5Progress = useTransform(scrollYProgress, (v) =>
-    Math.min(1, Math.max(0, (v - 0.611) / 0.142))
+    Math.min(1, Math.max(0, (v - 0.678) / 0.157))
   );
   const b6Progress = useTransform(scrollYProgress, (v) =>
-    Math.min(1, Math.max(0, (v - 0.755) / 0.059))
+    Math.min(1, Math.max(0, (v - 0.837) / 0.066))
   );
   const b7Progress = useTransform(scrollYProgress, (v) =>
-    Math.min(1, Math.max(0, (v - 0.813) / 0.152))
+    Math.min(1, Math.max(0, (v - 0.901) / 0.061))
   );
   const b8Progress = useTransform(scrollYProgress, (v) =>
-    Math.min(1, Math.max(0, (v - 0.964) / 0.036))
+    Math.min(1, Math.max(0, (v - 0.961) / 0.039))
   );
   const [mount3D, setMount3D] = useState(false);
   const [logoDocked, setLogoDocked] = useState(false);
   const [b6Visible, setB6Visible] = useState(false);
   const [b7Visible, setB7Visible] = useState(false);
   const [b8Visible, setB8Visible] = useState(false);
-  const [snowEnabled, setSnowEnabled] = useState(false);
+  const [warmStage, setWarmStage] = useState(0);
+  const [snowEnabled, setSnowEnabled] = useState(true);
   const [stageTransitioning, setStageTransitioning] = useState(false);
   const [navJumpId, setNavJumpId] = useState(0);
   const navTimersRef = useRef<number[]>([]);
+
+  const handleToggleSnow = useCallback(() => {
+    setSnowEnabled((prev) => !prev);
+  }, []);
 
   const handleNavigateSection = useCallback(
     (entryProgress: number, settleProgress: number) => {
       navTimersRef.current.forEach((id) => window.clearTimeout(id));
       navTimersRef.current = [];
+      setWarmStage(6);
       setStageTransitioning(true);
 
       const t1 = window.setTimeout(() => {
@@ -68,15 +74,13 @@ export default function App() {
         scrollToImmediate(entryProgress * maxScroll);
         setNavJumpId((id) => id + 1);
 
-        // Give React + Framer Motion one settle beat while hidden before fading in
-        const t2 = window.setTimeout(() => {
+        window.requestAnimationFrame(() => {
           setStageTransitioning(false);
           if (Math.abs(settleProgress - entryProgress) > 0.001) {
-            scrollToSmooth(settleProgress * maxScroll, 0.55);
+            scrollToSmooth(settleProgress * maxScroll, 0.32);
           }
-        }, 60);
-        navTimersRef.current.push(t2);
-      }, 200);
+        });
+      }, 85);
 
       navTimersRef.current.push(t1);
     },
@@ -95,21 +99,80 @@ export default function App() {
     // Start downloading 3D chunk + preloading model/textures early during the lightweight SVG loader
     const prefetchTimer = window.setTimeout(() => {
       loadIPhone3D();
-    }, 900);
-    // Pre-mount & compile lightweight WebGL iPhone right after hero entrance finishes (or immediately on scroll)
+    }, 650);
+    // Compile Three.js WebGL shaders & upload phone textures behind the white LogoDrawLoader before Hero starts!
     const warmTimer = window.setTimeout(() => {
       setMount3D(true);
-    }, 6200);
+    }, 1750);
+
+    // Stagger hidden section mounts ONE AT A TIME across idle frames so no single frame ever spikes!
+    const stageTimers: number[] = [];
+    for (let s = 1; s <= 6; s++) {
+      const tid = window.setTimeout(() => {
+        const step = () =>
+          setWarmStage((prev) => (prev >= s ? prev : s));
+        if (typeof window.requestIdleCallback === 'function') {
+          window.requestIdleCallback(step, { timeout: 400 });
+        } else {
+          step();
+        }
+      }, 750 + s * 240);
+      stageTimers.push(tid);
+    }
+
+    // Idle-warm key WebP & SVG assets one-by-one in small staggered batches
+    const idleImages = [
+      '/images/block-5/vector-65.svg',
+      '/images/block-5/vector-65-frame2.svg',
+      '/images/block-5/vector-72.svg',
+      '/images/block-5/step-1.webp',
+      '/images/block-5/step-1-top.webp',
+      '/images/block-5/step-2.webp',
+      '/images/block-5/step-2-top.webp',
+      '/images/block-5/step-3-new.webp',
+      '/images/block-5/step-3-new-top.webp',
+      '/images/block-5/step-3.webp',
+      '/images/block-5/step-3-top.webp',
+      '/images/block-5/step-4.webp',
+      '/images/block-5/step-4-top.webp',
+      '/images/block-6/title-katalog.svg',
+      '/images/block-6/title-inventarya.svg',
+      '/images/block-6/card-1.svg',
+      '/images/block-6/card-2.svg',
+      '/images/block-6/card-3.svg',
+      '/images/block-7/faq.svg',
+      '/images/block-7/group-85.svg',
+      '/images/block-8/ski-equipment.webp',
+      '/images/block-8/snow-cap.svg',
+    ];
+    let imgIdx = 0;
+    let imgTimer = 0;
+    const pumpNextImage = () => {
+      if (imgIdx >= idleImages.length) return;
+      const img = new Image();
+      img.decoding = 'async';
+      img.src = idleImages[imgIdx++];
+      imgTimer = window.setTimeout(pumpNextImage, 90);
+    };
+    const warmImagesTimer = window.setTimeout(pumpNextImage, 2300);
+
     const unsub = scrollYProgress.on('change', (v) => {
       if (v > 0.001) {
         loadIPhone3D();
         setMount3D(true);
       }
+      if (v > 0.05) setWarmStage((prev) => (prev >= 1 ? prev : 1));
+      if (v > 0.25) setWarmStage((prev) => (prev >= 2 ? prev : 2));
+      if (v > 0.5) setWarmStage((prev) => (prev >= 3 ? prev : 3));
+      if (v > 0.7) setWarmStage(6);
     });
     return () => {
       window.clearTimeout(dockTimer);
       window.clearTimeout(prefetchTimer);
       window.clearTimeout(warmTimer);
+      window.clearTimeout(warmImagesTimer);
+      window.clearTimeout(imgTimer);
+      stageTimers.forEach((id) => window.clearTimeout(id));
       unsub();
     };
   }, [scrollYProgress]);
@@ -136,13 +199,14 @@ export default function App() {
         logoDocked={logoDocked}
         onNavigate={handleNavigateSection}
         snowEnabled={snowEnabled}
-        onToggleSnow={() => setSnowEnabled((prev) => !prev)}
+        onToggleSnow={handleToggleSnow}
       />
       <BottomEdgeWarp />
       <main data-glass-ignore="" className="relative bg-white text-slate-900">
         {/* Persistent alternating plastic textures across all screens & footer */}
         <div
           className="pointer-events-none fixed inset-0 z-[35] h-full w-full opacity-45"
+          style={{ contain: 'strict' }}
           data-node-id="33:1001"
           data-name="Plastic Texture Rectangle (10) 1"
         >
@@ -159,13 +223,13 @@ export default function App() {
             src="/images/hero-4-2/plastic-texture-2.webp"
           />
         </div>
-        <div className="relative h-[2550vh]">
+        <div className="relative h-[2300vh]">
           <div className="sticky top-0 h-screen w-screen overflow-hidden">
             <motion.div
               animate={{
                 opacity: stageTransitioning ? 0 : 1,
               }}
-              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+              transition={{ duration: 0.11, ease: [0.16, 1, 0.3, 1] }}
               className="relative h-full w-full"
             >
             {/* Hero block */}
@@ -173,43 +237,50 @@ export default function App() {
               <HeroFrame42 scrollYProgress={b123Progress} />
             </div>
 
-            {/* Block 3 (Figma 93:211 -> 94:234 -> 95:250) below plastic textures and 3D iPhone */}
-            <Block3Frame8168 scrollYProgress={b123Progress} />
+            {/* Staggered pre-warmed section shells: mounted one-by-one in idle frames, 0 ms/frame when display:none */}
+            {warmStage >= 1 && (
+              <Block3Frame8168 scrollYProgress={b123Progress} />
+            )}
 
-            {/* Block 4 (Figma 106:122 -> 112:140 -> 112:332 -> 113:374 -> 113:414 -> reverse draw-out) */}
-            <Block4Frame106122 scrollYProgress={b4Progress} />
+            {warmStage >= 2 && (
+              <Block4Frame106122 scrollYProgress={b4Progress} />
+            )}
 
-            {/* Block 5 (Figma 129:122) */}
-            <Block5Frame129122
-              scrollYProgress={b5Progress}
-              suppressed={b6Visible}
-            />
+            {warmStage >= 3 && (
+              <Block5Frame129122
+                scrollYProgress={b5Progress}
+                suppressed={b6Visible}
+              />
+            )}
 
-            {/* Block 6 (Figma 138:405) */}
-            <Block6Frame138405
-              scrollYProgress={b6Progress}
-              onVisibleChange={setB6Visible}
-              suppressed={b7Visible}
-              resetSignal={navJumpId}
-            />
+            {warmStage >= 4 && (
+              <Block6Frame138405
+                scrollYProgress={b6Progress}
+                onVisibleChange={setB6Visible}
+                suppressed={b7Visible}
+                resetSignal={navJumpId}
+              />
+            )}
 
-            {/* Block 7 — FAQ (Figma 169:393) */}
-            <Block7Frame169393
-              scrollYProgress={b7Progress}
-              suppressed={b6Visible || b8Visible}
-              onVisibleChange={setB7Visible}
-              resetSignal={navJumpId}
-            />
+            {warmStage >= 5 && (
+              <Block7Frame169393
+                scrollYProgress={b7Progress}
+                suppressed={b6Visible || b8Visible}
+                onVisibleChange={setB7Visible}
+                resetSignal={navJumpId}
+              />
+            )}
 
-            {/* Block 8 — Final CTA (Figma 175:440) */}
-            <Block8Frame175440
-              scrollYProgress={b8Progress}
-              suppressed={b7Visible}
-              onVisibleChange={setB8Visible}
-              resetSignal={navJumpId}
-            />
+            {warmStage >= 6 && (
+              <Block8Frame175440
+                scrollYProgress={b8Progress}
+                suppressed={b7Visible}
+                onVisibleChange={setB8Visible}
+                resetSignal={navJumpId}
+              />
+            )}
 
-            {/* 3D iPhone appearing centered from the back, rotating to screen, then sliding up out of frame */}
+            {/* 3D iPhone warmed once behind loader and kept mounted (frameloop="never" when off-screen, zero remount freeze) */}
             <motion.div
               className="absolute inset-0 z-40 flex items-center justify-center"
               style={{

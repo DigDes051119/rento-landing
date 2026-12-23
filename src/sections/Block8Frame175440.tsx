@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import {
   animate,
   motion,
@@ -85,7 +85,7 @@ function DrawnAccent({
   );
 }
 
-export function Block8Frame175440({
+export const Block8Frame175440 = memo(function Block8Frame175440({
   scrollYProgress,
   suppressed = false,
   onVisibleChange,
@@ -93,6 +93,7 @@ export function Block8Frame175440({
 }: Block8Frame175440Props) {
   const [scale, setScale] = useState(1);
   const playProgress = useMotionValue(0);
+  const prevResetRef = useRef(resetSignal);
 
   const rawMouseX = useMotionValue(0);
   const rawMouseY = useMotionValue(0);
@@ -106,7 +107,7 @@ export function Block8Frame175440({
       setScale(Math.min(vw / BASE_WIDTH, vh / BASE_HEIGHT));
     };
     const handleMouseMove = (e: MouseEvent) => {
-      if (suppressed || scrollYProgress.get() < 0.01) return;
+      if (suppressed || playProgress.get() <= 0.002) return;
       const nx = (e.clientX / window.innerWidth) * 2 - 1;
       const ny = (e.clientY / window.innerHeight) * 2 - 1;
       rawMouseX.set(nx);
@@ -120,9 +121,11 @@ export function Block8Frame175440({
       window.removeEventListener('resize', updateScale);
       window.removeEventListener('mousemove', handleMouseMove);
     };
-  }, [rawMouseX, rawMouseY, suppressed, scrollYProgress]);
+  }, [rawMouseX, rawMouseY, suppressed, playProgress]);
 
   useEffect(() => {
+    const isDirectJump = prevResetRef.current !== resetSignal;
+    prevResetRef.current = resetSignal;
     if (resetSignal && scrollYProgress.get() < 0.015) {
       playProgress.stop();
       playProgress.set(0);
@@ -139,9 +142,12 @@ export function Block8Frame175440({
         onVisibleChange?.(true);
       }
       if (playProgress.get() < 1) {
+        if (isDirectJump && playProgress.get() < 0.05) {
+          playProgress.set(0.05);
+        }
         activeAnim = animate(playProgress, 1, {
-          duration: 2.1,
-          ease: 'easeInOut',
+          duration: isDirectJump ? 1.25 : 2.1,
+          ease: isDirectJump ? [0.22, 1, 0.36, 1] : 'easeInOut',
         });
       }
     } else if (playProgress.get() > 0.02) {
@@ -285,7 +291,7 @@ export function Block8Frame175440({
                 <img
                   alt="Горнолыжные палки"
                   className="absolute left-[-141.13%] top-[-14.06%] h-[239.06%] w-[241.13%] max-w-none"
-                  src="/images/block-8/ski-equipment.png"
+                  src="/images/block-8/ski-equipment.webp"
                 />
               </div>
             </div>
@@ -546,4 +552,4 @@ export function Block8Frame175440({
       </div>
     </motion.section>
   );
-}
+});

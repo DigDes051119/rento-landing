@@ -2109,8 +2109,9 @@ function createEngine(): GlassEngine | null {
   // or a hover asks for the same few again and again, and asking touches the DOM.
   const ABSOLUTE = /^(?:#[0-9a-f]{3,8}|(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\([^()]*\)|black|white|transparent)$/i
   const resolved = new Map<string, Rgba>()
-  const resolveColor = (css: string): Rgba => {
+  const resolveColor = (rawCss: string): Rgba => {
     if (!probe) return [1, 1, 1, 1]
+    const css = rawCss.trim()
     const fixed = ABSOLUTE.test(css) && !/currentcolor/i.test(css)
     const known = fixed ? resolved.get(css) : undefined
     if (known) return [known[0], known[1], known[2], known[3]]
@@ -2125,7 +2126,7 @@ function createEngine(): GlassEngine | null {
     probe.fillRect(0, 0, 1, 1)
     const [r, g, b, a] = probe.getImageData(0, 0, 1, 1).data
     if (fixed) {
-      if (resolved.size > 400) resolved.clear()
+      if (resolved.size > 512) resolved.clear()
       resolved.set(css, [r / 255, g / 255, b / 255, a / 255])
     }
     return [r / 255, g / 255, b / 255, a / 255]
@@ -3492,7 +3493,19 @@ function createEngine(): GlassEngine | null {
     true,
   )
   // Theme switches (class="dark", data-theme, color-scheme) re-read every colour.
-  new MutationObserver(invalidateAll).observe(document.documentElement, {
+  // Ignore unrelated <html> class toggles (such as Lenis `lenis-scrolling` / `lenis-stopped` on every scroll start/stop!).
+  const getThemeSig = () => {
+    const de = document.documentElement
+    return `${de.classList.contains('dark')}|${de.classList.contains('light')}|${de.dataset.theme ?? ''}|${de.style.colorScheme}`
+  }
+  let lastThemeSig = getThemeSig()
+  new MutationObserver(() => {
+    const next = getThemeSig()
+    if (next !== lastThemeSig) {
+      lastThemeSig = next
+      invalidateAll()
+    }
+  }).observe(document.documentElement, {
     attributes: true,
     attributeFilter: ['class', 'data-theme', 'style'],
   })

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { memo, useEffect, useId, useRef, useState } from 'react';
 import {
   animate,
   motion,
@@ -68,8 +68,8 @@ const BLUE_BARS = [
 
 const STEP_ILLUSTRATIONS = [
   {
-    src: '/images/block-5/step-1.png',
-    topSrc: '/images/block-5/step-1-top.png',
+    src: '/images/block-5/step-1.webp',
+    topSrc: '/images/block-5/step-1-top.webp',
     alt: 'Шаг 1 — Регистрация',
     inStart: 0.19,
     inEnd: 0.23,
@@ -78,8 +78,8 @@ const STEP_ILLUSTRATIONS = [
     clipToBox: false,
   },
   {
-    src: '/images/block-5/step-2.png',
-    topSrc: '/images/block-5/step-2-top.png',
+    src: '/images/block-5/step-2.webp',
+    topSrc: '/images/block-5/step-2-top.webp',
     alt: 'Шаг 2 — Выбор прокатной точки',
     inStart: 0.32,
     inEnd: 0.36,
@@ -88,8 +88,8 @@ const STEP_ILLUSTRATIONS = [
     clipToBox: false,
   },
   {
-    src: '/images/block-5/step-3-new.png',
-    topSrc: '/images/block-5/step-3-new-top.png',
+    src: '/images/block-5/step-3-new.webp',
+    topSrc: '/images/block-5/step-3-new-top.webp',
     alt: 'Шаг 3 — Укажите параметры и комплект инвентаря',
     inStart: 0.47,
     inEnd: 0.51,
@@ -98,8 +98,8 @@ const STEP_ILLUSTRATIONS = [
     clipToBox: true,
   },
   {
-    src: '/images/block-5/step-3.png',
-    topSrc: '/images/block-5/step-3-top.png',
+    src: '/images/block-5/step-3.webp',
+    topSrc: '/images/block-5/step-3-top.webp',
     alt: 'Шаг 4 — Онлайн-оплата брони',
     inStart: 0.62,
     inEnd: 0.66,
@@ -108,8 +108,8 @@ const STEP_ILLUSTRATIONS = [
     clipToBox: false,
   },
   {
-    src: '/images/block-5/step-4.png',
-    topSrc: '/images/block-5/step-4-top.png',
+    src: '/images/block-5/step-4.webp',
+    topSrc: '/images/block-5/step-4-top.webp',
     alt: 'Шаг 5 — Сканирование QR-кода',
     inStart: 0.76,
     inEnd: 0.8,
@@ -154,52 +154,71 @@ function DrawnBlueBar({
     return 1;
   });
 
-  const visibility = useTransform(cover, (c) =>
-    c <= 0.005 ? 'hidden' : 'visible'
+  const getPhase = (c: number): 'hidden' | 'masked' | 'solid' =>
+    c <= 0.005 ? 'hidden' : c >= 0.995 ? 'solid' : 'masked';
+  const [phase, setPhase] = useState<'hidden' | 'masked' | 'solid'>(() =>
+    getPhase(cover.get())
   );
+  useEffect(() => {
+    const sync = (c: number) => {
+      const next = getPhase(c);
+      setPhase((prev) => (prev === next ? prev : next));
+    };
+    sync(cover.get());
+    return cover.on('change', sync);
+  }, [cover]);
+
+  if (phase === 'hidden') return null;
 
   return (
-    <motion.div
-      className={bar.className}
-      style={{ visibility }}
-      data-node-id={bar.nodeId}
-    >
-      <svg
-        viewBox="0 0 1000 1000"
-        preserveAspectRatio="none"
-        className="absolute inset-0 block size-full"
-        xmlns="http://www.w3.org/2000/svg"
-      >
-        <defs>
-          <mask id={maskId}>
-            <rect width="1000" height="1000" fill="black" />
-            <motion.path
-              d={BAR_MARKER_PATH}
-              fill="none"
-              stroke="white"
-              strokeWidth="290"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              style={{ pathLength: cover }}
-            />
-          </mask>
-        </defs>
-        <image
-          href={bar.src}
-          x="0"
-          y="0"
-          width="1000"
-          height="1000"
-          preserveAspectRatio="none"
-          mask={`url(#${maskId})`}
+    <div className={bar.className} data-node-id={bar.nodeId}>
+      {phase === 'solid' ? (
+        <img
+          src={bar.src}
+          alt=""
+          decoding="async"
+          className="absolute inset-0 block size-full max-w-none"
         />
-      </svg>
-    </motion.div>
+      ) : (
+        <svg
+          viewBox="0 0 1000 1000"
+          preserveAspectRatio="none"
+          className="absolute inset-0 block size-full"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <defs>
+            <mask id={maskId}>
+              <rect width="1000" height="1000" fill="black" />
+              <motion.path
+                d={BAR_MARKER_PATH}
+                fill="none"
+                stroke="white"
+                strokeWidth="290"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                style={{ pathLength: cover }}
+              />
+            </mask>
+          </defs>
+          <image
+            href={bar.src}
+            x="0"
+            y="0"
+            width="1000"
+            height="1000"
+            preserveAspectRatio="none"
+            mask={`url(#${maskId})`}
+          />
+        </svg>
+      )}
+    </div>
   );
 }
 
 const RIGHT_BOX_CLIP_D =
   'M0.559825 64.5613H161.06L713.56 0.561262V695.061L0.559825 753.561L34.5598 427.561L0.559825 296.561V64.5613Z';
+const RIGHT_BOX_CSS_CLIP =
+  'polygon(0.08% 8.56%, 22.56% 8.56%, 99.93% 0.07%, 99.93% 92.17%, 0.08% 99.93%, 4.84% 56.7%, 0.08% 39.33%)';
 
 function StepIllustration({
   item,
@@ -227,64 +246,88 @@ function StepIllustration({
     return easeInOutCubic(enter) * easeInOutCubic(exit);
   });
 
-  const visibility = useTransform(amt, (a) =>
-    a <= 0.005 ? 'hidden' : 'visible'
+  const getPhase = (a: number): 'hidden' | 'masked' | 'solid' =>
+    a <= 0.005 ? 'hidden' : a >= 0.995 ? 'solid' : 'masked';
+  const [phase, setPhase] = useState<'hidden' | 'masked' | 'solid'>(() =>
+    getPhase(amt.get())
   );
+  useEffect(() => {
+    const sync = (a: number) => {
+      const next = getPhase(a);
+      setPhase((prev) => (prev === next ? prev : next));
+    };
+    sync(amt.get());
+    return amt.on('change', sync);
+  }, [amt]);
+
+  if (phase === 'hidden') return null;
 
   return (
-    <motion.div
+    <div
       className="pointer-events-none absolute left-[calc(50%+145.5px)] top-[138px] h-[753px] w-[713px]"
-      style={{ visibility, opacity }}
+      style={{ opacity }}
     >
-      <svg
-        viewBox={item.clipToBox ? '0 0 714.06 754.109' : '0 0 1000 1000'}
-        preserveAspectRatio="none"
-        className="absolute inset-0 block size-full"
-        xmlns="http://www.w3.org/2000/svg"
-      >
-        <defs>
-          {item.clipToBox && (
-            <clipPath id={boxClipId}>
-              <path d={RIGHT_BOX_CLIP_D} />
-            </clipPath>
-          )}
-          <mask id={maskId}>
-            <rect
+      {phase === 'solid' ? (
+        <img
+          src={src}
+          alt={item.alt}
+          decoding="async"
+          className={`absolute inset-0 block size-full max-w-none ${item.clipToBox ? 'object-cover' : 'object-fill'}`}
+          style={
+            item.clipToBox ? { clipPath: RIGHT_BOX_CSS_CLIP } : undefined
+          }
+        />
+      ) : (
+        <svg
+          viewBox={item.clipToBox ? '0 0 714.06 754.109' : '0 0 1000 1000'}
+          preserveAspectRatio="none"
+          className="absolute inset-0 block size-full"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <defs>
+            {item.clipToBox && (
+              <clipPath id={boxClipId}>
+                <path d={RIGHT_BOX_CLIP_D} />
+              </clipPath>
+            )}
+            <mask id={maskId}>
+              <rect
+                width={item.clipToBox ? 714.06 : 1000}
+                height={item.clipToBox ? 754.109 : 1000}
+                fill="black"
+              />
+              <motion.path
+                d={ILLUST_MARKER_PATH}
+                transform={
+                  item.clipToBox ? 'scale(0.71406 0.754109)' : undefined
+                }
+                fill="none"
+                stroke="white"
+                strokeWidth="260"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                style={{ pathLength: amt }}
+              />
+            </mask>
+          </defs>
+          <g clipPath={item.clipToBox ? `url(#${boxClipId})` : undefined}>
+            <image
+              href={src}
+              x="0"
+              y="0"
               width={item.clipToBox ? 714.06 : 1000}
               height={item.clipToBox ? 754.109 : 1000}
-              fill="black"
+              preserveAspectRatio={item.clipToBox ? 'xMidYMid slice' : 'none'}
+              mask={`url(#${maskId})`}
             />
-            <motion.path
-              d={ILLUST_MARKER_PATH}
-              transform={
-                item.clipToBox ? 'scale(0.71406 0.754109)' : undefined
-              }
-              fill="none"
-              stroke="white"
-              strokeWidth="260"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              style={{ pathLength: amt }}
-            />
-          </mask>
-        </defs>
-        <g clipPath={item.clipToBox ? `url(#${boxClipId})` : undefined}>
-          <image
-            href={src}
-            x="0"
-            y="0"
-            width={item.clipToBox ? 714.06 : 1000}
-            height={item.clipToBox ? 754.109 : 1000}
-            preserveAspectRatio={item.clipToBox ? 'xMidYMid slice' : 'none'}
-            mask={`url(#${maskId})`}
-          />
-        </g>
-      </svg>
-    </motion.div>
+          </g>
+        </svg>
+      )}
+    </div>
   );
 }
 
-export function Block5Frame129122({
+export const Block5Frame129122 = memo(function Block5Frame129122({
   scrollYProgress,
   suppressed = false,
 }: Block5Frame129122Props) {
@@ -321,7 +364,8 @@ export function Block5Frame129122({
       setScale(Math.min(1, sx, sy));
     };
     const handleMouseMove = (e: MouseEvent) => {
-      if (scrollYProgress.get() <= 0.001) return;
+      const v = scrollYProgress.get();
+      if (suppressed || v <= 0.001 || v >= 0.995) return;
       rawMouseX.set((e.clientX / window.innerWidth) * 2 - 1);
       rawMouseY.set((e.clientY / window.innerHeight) * 2 - 1);
     };
@@ -332,7 +376,7 @@ export function Block5Frame129122({
       window.removeEventListener('resize', updateScale);
       window.removeEventListener('mousemove', handleMouseMove);
     };
-  }, [rawMouseX, rawMouseY, scrollYProgress]);
+  }, [rawMouseX, rawMouseY, scrollYProgress, suppressed]);
 
   const blockDisplay = useTransform(scrollYProgress, (v) =>
     suppressed || v <= 0.001 || v >= 0.995 ? 'none' : 'flex'
@@ -366,8 +410,9 @@ export function Block5Frame129122({
   );
 
   const perspectiveOrigin = useTransform(flyProgress, (p) => {
-    const oy = 16 + p * 34; // camera descends from 16% (high above) to 50% (dead center)
-    return `50% ${oy.toFixed(1)}%`;
+    if (p >= 0.995) return '50% 50%';
+    const oy = Math.round((16 + p * 34) * 2) / 2; // round to 0.5% steps during fly-in/out
+    return `50% ${oy}%`;
   });
 
   const stageTransform = useTransform(
@@ -437,13 +482,19 @@ export function Block5Frame129122({
           <img
             alt=""
             className="absolute inset-0 block size-full max-w-none"
-            style={{ animation: 'frame-toggle-a 0.5s steps(1, end) infinite' }}
+            style={{
+              animation: 'frame-toggle-a 0.5s steps(1, end) infinite',
+              willChange: 'opacity',
+            }}
             src="/images/block-5/vector-65.svg"
           />
           <img
             alt=""
             className="absolute inset-0 block size-full max-w-none opacity-0"
-            style={{ animation: 'frame-toggle-b 0.5s steps(1, end) infinite' }}
+            style={{
+              animation: 'frame-toggle-b 0.5s steps(1, end) infinite',
+              willChange: 'opacity',
+            }}
             src="/images/block-5/vector-65-frame2.svg"
           />
         </div>
@@ -455,7 +506,7 @@ export function Block5Frame129122({
             x: textLayerX,
             y: textLayerY,
             z: 18,
-            transformStyle: 'preserve-3d',
+            willChange: 'transform',
           }}
         >
         {/* Step 1 row */}
@@ -692,7 +743,7 @@ export function Block5Frame129122({
             x: barsLayerX,
             y: barsLayerY,
             z: 34,
-            transformStyle: 'preserve-3d',
+            willChange: 'transform',
           }}
         >
         {/* 4 blue tilted horizontal bars — comic draw-out & draw-in per step */}
@@ -712,7 +763,7 @@ export function Block5Frame129122({
             x: rightLayerX,
             y: rightLayerY,
             z: 28,
-            transformStyle: 'preserve-3d',
+            willChange: 'transform',
           }}
         >
         {/* Right white tilted box */}
@@ -761,7 +812,7 @@ export function Block5Frame129122({
             x: rightTopLayerX,
             y: rightTopLayerY,
             z: 96,
-            transformStyle: 'preserve-3d',
+            willChange: 'transform',
           }}
         >
           {STEP_ILLUSTRATIONS.map((item) => (
@@ -781,7 +832,7 @@ export function Block5Frame129122({
             x: accentsLayerX,
             y: accentsLayerY,
             z: 48,
-            transformStyle: 'preserve-3d',
+            willChange: 'transform',
           }}
         >
         <div
@@ -920,4 +971,4 @@ export function Block5Frame129122({
       </motion.div>
     </motion.section>
   );
-}
+});

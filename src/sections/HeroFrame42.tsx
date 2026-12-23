@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import {
   motion,
   useMotionValue,
@@ -15,7 +15,9 @@ interface HeroFrame42Props {
   scrollYProgress?: MotionValue<number>;
 }
 
-export function HeroFrame42({ scrollYProgress }: HeroFrame42Props) {
+export const HeroFrame42 = memo(function HeroFrame42({
+  scrollYProgress,
+}: HeroFrame42Props) {
   const [scale, setScale] = useState(1);
   const frame1Ref = useRef<HTMLDivElement>(null);
   const frame2Ref = useRef<HTMLDivElement>(null);
@@ -209,7 +211,7 @@ export function HeroFrame42({ scrollYProgress }: HeroFrame42Props) {
               <img
                 alt="без лишней"
                 className="block size-full max-w-none"
-                src="/images/hero-4-2/text-bez-lishney.png"
+                src="/images/hero-4-2/text-bez-lishney.webp"
               />
             </motion.div>
             </motion.div>
@@ -243,7 +245,7 @@ export function HeroFrame42({ scrollYProgress }: HeroFrame42Props) {
               <img
                 alt="склоны"
                 className="block size-full max-w-none"
-                src="/images/hero-4-2/text-sklony.png"
+                src="/images/hero-4-2/text-sklony.webp"
               />
             </motion.div>
             </motion.div>
@@ -277,7 +279,7 @@ export function HeroFrame42({ scrollYProgress }: HeroFrame42Props) {
               <img
                 alt="волокиты"
                 className="block size-full max-w-none"
-                src="/images/hero-4-2/text-volokity.png"
+                src="/images/hero-4-2/text-volokity.webp"
               />
             </motion.div>
             </motion.div>
@@ -314,7 +316,7 @@ export function HeroFrame42({ scrollYProgress }: HeroFrame42Props) {
             <img
               alt="Сноубордист в прыжке"
               className="pointer-events-none absolute inset-0 size-full max-w-none object-cover"
-              src="/images/hero-4-2/hero-person.png"
+              src="/images/hero-4-2/hero-person.webp"
             />
           </motion.div>
 
@@ -530,4 +532,4 @@ export function HeroFrame42({ scrollYProgress }: HeroFrame42Props) {
       </motion.div>
     </section>
   );
-}
+});

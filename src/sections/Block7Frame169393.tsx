@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { memo, useEffect, useId, useRef, useState } from 'react';
 import {
   animate,
   motion,
@@ -157,50 +157,71 @@ function DrawnMarkerSvg({
     Math.min(1, Math.max(0, (p - 0.9) / 0.1))
   );
 
-  const visibility = useTransform(scrollYProgress, (v) =>
-    v <= start ? 'hidden' : 'visible'
+  const getPhase = (p: number): 'hidden' | 'masked' | 'solid' =>
+    p <= 0.002 ? 'hidden' : p >= 0.995 ? 'solid' : 'masked';
+  const [phase, setPhase] = useState<'hidden' | 'masked' | 'solid'>(() =>
+    getPhase(drawProgress.get())
   );
+  useEffect(() => {
+    const sync = (p: number) => {
+      const next = getPhase(p);
+      setPhase((prev) => (prev === next ? prev : next));
+    };
+    sync(drawProgress.get());
+    return drawProgress.on('change', sync);
+  }, [drawProgress]);
+
+  if (phase === 'hidden') return null;
 
   return (
-    <motion.div className={wrapperClassName} style={{ visibility }}>
-      <svg
-        viewBox="0 0 1000 1000"
-        preserveAspectRatio="none"
-        overflow="visible"
-        className="block size-full"
-        xmlns="http://www.w3.org/2000/svg"
-      >
-        <defs>
-          <mask id={maskId}>
-            <rect width="1000" height="1000" fill="black" />
-            <motion.path
-              d={MARKER_PATH}
-              fill="none"
-              stroke="white"
-              strokeWidth={270}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              style={{ pathLength: drawProgress }}
-            />
-            <motion.rect
-              width="1000"
-              height="1000"
-              fill="white"
-              style={{ opacity: fullFillOpacity }}
-            />
-          </mask>
-        </defs>
-        <image
-          href={src}
-          x="0"
-          y="0"
-          width="1000"
-          height="1000"
-          preserveAspectRatio="none"
-          mask={`url(#${maskId})`}
+    <div className={wrapperClassName}>
+      {phase === 'solid' ? (
+        <img
+          src={src}
+          alt=""
+          decoding="async"
+          className="block size-full max-w-none"
         />
-      </svg>
-    </motion.div>
+      ) : (
+        <svg
+          viewBox="0 0 1000 1000"
+          preserveAspectRatio="none"
+          overflow="visible"
+          className="block size-full"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <defs>
+            <mask id={maskId}>
+              <rect width="1000" height="1000" fill="black" />
+              <motion.path
+                d={MARKER_PATH}
+                fill="none"
+                stroke="white"
+                strokeWidth={270}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                style={{ pathLength: drawProgress }}
+              />
+              <motion.rect
+                width="1000"
+                height="1000"
+                fill="white"
+                style={{ opacity: fullFillOpacity }}
+              />
+            </mask>
+          </defs>
+          <image
+            href={src}
+            x="0"
+            y="0"
+            width="1000"
+            height="1000"
+            preserveAspectRatio="none"
+            mask={`url(#${maskId})`}
+          />
+        </svg>
+      )}
+    </div>
   );
 }
 
@@ -236,10 +257,6 @@ function DrawnAccent({
 }) {
   const maskId = 'b7-acc-' + useId().replace(/:/g, '');
 
-  const visibility = useTransform(playProgress, (v) =>
-    v <= start ? 'hidden' : 'visible'
-  );
-
   const drawProgress = useTransform(playProgress, (v) =>
     easeInOutCubic(Math.min(1, Math.max(0, (v - start) / (end - start))))
   );
@@ -248,47 +265,72 @@ function DrawnAccent({
     Math.min(1, Math.max(0, (p - 0.88) / 0.12))
   );
 
+  const getPhase = (p: number): 'hidden' | 'masked' | 'solid' =>
+    p <= 0.002 ? 'hidden' : p >= 0.995 ? 'solid' : 'masked';
+  const [phase, setPhase] = useState<'hidden' | 'masked' | 'solid'>(() =>
+    getPhase(drawProgress.get())
+  );
+  useEffect(() => {
+    const sync = (p: number) => {
+      const next = getPhase(p);
+      setPhase((prev) => (prev === next ? prev : next));
+    };
+    sync(drawProgress.get());
+    return drawProgress.on('change', sync);
+  }, [drawProgress]);
+
+  if (phase === 'hidden') return null;
+
   return (
     <div className={className} data-node-id={nodeId}>
-      <motion.div className={`absolute ${insetClass}`} style={{ visibility }}>
-        <svg
-          viewBox="0 0 1000 1000"
-          preserveAspectRatio="none"
-          overflow="visible"
-          className="block size-full"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <defs>
-            <mask id={maskId}>
-              <rect width="1000" height="1000" fill="black" />
-              <motion.path
-                d={ACCENT_MASK_PATHS[direction]}
-                fill="none"
-                stroke="white"
-                strokeWidth={560}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                style={{ pathLength: drawProgress }}
-              />
-              <motion.rect
-                width="1000"
-                height="1000"
-                fill="white"
-                style={{ opacity: fullFillOpacity }}
-              />
-            </mask>
-          </defs>
-          <image
-            href={src}
-            x="0"
-            y="0"
-            width="1000"
-            height="1000"
-            preserveAspectRatio="none"
-            mask={`url(#${maskId})`}
+      <div className={`absolute ${insetClass}`}>
+        {phase === 'solid' ? (
+          <img
+            src={src}
+            alt=""
+            decoding="async"
+            className="block size-full max-w-none"
           />
-        </svg>
-      </motion.div>
+        ) : (
+          <svg
+            viewBox="0 0 1000 1000"
+            preserveAspectRatio="none"
+            overflow="visible"
+            className="block size-full"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <defs>
+              <mask id={maskId}>
+                <rect width="1000" height="1000" fill="black" />
+                <motion.path
+                  d={ACCENT_MASK_PATHS[direction]}
+                  fill="none"
+                  stroke="white"
+                  strokeWidth={560}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  style={{ pathLength: drawProgress }}
+                />
+                <motion.rect
+                  width="1000"
+                  height="1000"
+                  fill="white"
+                  style={{ opacity: fullFillOpacity }}
+                />
+              </mask>
+            </defs>
+            <image
+              href={src}
+              x="0"
+              y="0"
+              width="1000"
+              height="1000"
+              preserveAspectRatio="none"
+              mask={`url(#${maskId})`}
+            />
+          </svg>
+        )}
+      </div>
     </div>
   );
 }
@@ -507,13 +549,24 @@ function FaqCardAccents({
   playProgress: MotionValue<number>;
 }) {
   const cardDraw = useMotionValue(isActive ? 1 : 0);
+  const [shouldRender, setShouldRender] = useState(() => isActive);
 
   useEffect(() => {
+    if (isActive) {
+      setShouldRender(true);
+    }
     const ctrl = animate(cardDraw, isActive ? 1 : 0, {
       duration: isActive ? 0.85 : 0.48,
       ease: 'easeInOut',
     });
-    return () => ctrl.stop();
+    const unsub = cardDraw.on('change', (v) => {
+      const next = isActive || v > 0.005;
+      setShouldRender((prev) => (prev === next ? prev : next));
+    });
+    return () => {
+      ctrl.stop();
+      unsub();
+    };
   }, [isActive, cardDraw]);
 
   // Combine block entrance/exit (0.42..0.66) with per-card selection draw/undraw (0..1)
@@ -528,6 +581,8 @@ function FaqCardAccents({
   const containerDisplay = useTransform(effectiveProgress, (ep) =>
     ep <= 0.42 ? 'none' : 'block'
   );
+
+  if (!shouldRender) return null;
 
   const order = CARD_ACCENT_ORDERS[cardIndex % CARD_ACCENT_ORDERS.length];
   const dirSwap = CARD_DIR_SWAPS[cardIndex % 7] ?? {};
@@ -585,12 +640,29 @@ function FaqCard({
     easeOutCubic(Math.min(1, Math.max(0, (v - start) / (end - start))))
   );
 
+  const [isAnimating, setIsAnimating] = useState(() => {
+    const p = progress.get();
+    return p > 0.001 && p < 0.999;
+  });
+  useEffect(() => {
+    const sync = (p: number) => {
+      const next = p > 0.001 && p < 0.999;
+      setIsAnimating((prev) => (prev === next ? prev : next));
+    };
+    sync(progress.get());
+    return progress.on('change', sync);
+  }, [progress]);
+
   const opacity = useTransform(progress, (p) => p);
   const x = useTransform(progress, (p) => (1 - p) * 90);
   const filter = useTransform(progress, (p) => {
     const blur = (1 - p) * 14;
     return blur <= 0.1 ? 'none' : `blur(${blur.toFixed(1)}px)`;
   });
+
+  const cardBgSrc = isActive
+    ? '/images/block-7/vector-114.svg'
+    : item.inactiveBg;
 
   return (
     <motion.button
@@ -612,7 +684,7 @@ function FaqCard({
         x,
         filter,
         transition: 'left 260ms ease, width 260ms ease',
-        willChange: 'transform, opacity, filter',
+        willChange: isAnimating ? 'transform, opacity, filter' : 'auto',
       }}
       data-node-id={item.nodeId}
     >
@@ -622,16 +694,30 @@ function FaqCard({
         <img
           alt=""
           className="block size-full max-w-none"
-          style={{
-            filter: hovered
-              ? 'drop-shadow(0 0 0.85px #007DE4) drop-shadow(0 0 0.85px #007DE4)'
-              : 'none',
-            transition: 'filter 180ms ease',
-          }}
-          src={
-            isActive ? '/images/block-7/vector-114.svg' : item.inactiveBg
-          }
+          src={cardBgSrc}
         />
+        {/* GPU-composited hover thickening layer (replaces expensive double drop-shadow filter) */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+          style={{
+            opacity: hovered ? 1 : 0,
+            transition: 'opacity 180ms ease',
+          }}
+        >
+          <img
+            alt=""
+            className="absolute inset-0 block size-full max-w-none"
+            style={{ transform: 'translate(0.75px, 0.75px)' }}
+            src={cardBgSrc}
+          />
+          <img
+            alt=""
+            className="absolute inset-0 block size-full max-w-none"
+            style={{ transform: 'translate(-0.75px, -0.75px)' }}
+            src={cardBgSrc}
+          />
+        </div>
       </div>
       <div
         className="relative flex size-full items-center overflow-hidden"
@@ -658,7 +744,7 @@ function FaqCard({
   );
 }
 
-export function Block7Frame169393({
+export const Block7Frame169393 = memo(function Block7Frame169393({
   scrollYProgress,
   suppressed = false,
   onVisibleChange,
@@ -669,6 +755,7 @@ export function Block7Frame169393({
   const [displayedIndex, setDisplayedIndex] = useState(0);
   const playProgress = useMotionValue(0);
   const switchDraw = useMotionValue(1);
+  const prevResetRef = useRef(resetSignal);
   const answerMaskId = 'b7-ans-' + useId().replace(/:/g, '');
 
   const rawMouseX = useMotionValue(0);
@@ -699,7 +786,7 @@ export function Block7Frame169393({
       setScale(Math.min(1, sx, sy));
     };
     const handleMouseMove = (e: MouseEvent) => {
-      if (suppressed || scrollYProgress.get() <= 0.001) return;
+      if (suppressed || playProgress.get() <= 0.002) return;
       rawMouseX.set((e.clientX / window.innerWidth) * 2 - 1);
       rawMouseY.set((e.clientY / window.innerHeight) * 2 - 1);
     };
@@ -710,10 +797,12 @@ export function Block7Frame169393({
       window.removeEventListener('resize', updateScale);
       window.removeEventListener('mousemove', handleMouseMove);
     };
-  }, [rawMouseX, rawMouseY, suppressed, scrollYProgress]);
+  }, [rawMouseX, rawMouseY, suppressed, playProgress]);
 
   useEffect(() => {
     const isInRange = (v: number) => !suppressed && v >= 0.02 && v < 0.98;
+    const isDirectJump = prevResetRef.current !== resetSignal;
+    prevResetRef.current = resetSignal;
     if (resetSignal && !isInRange(scrollYProgress.get())) {
       playProgress.stop();
       playProgress.set(0);
@@ -729,9 +818,12 @@ export function Block7Frame169393({
         onVisibleChange?.(true);
       }
       if (playProgress.get() < 1) {
+        if (isDirectJump && playProgress.get() < 0.04) {
+          playProgress.set(0.04);
+        }
         activeAnim = animate(playProgress, 1, {
-          duration: 2.8,
-          ease: 'easeInOut',
+          duration: isDirectJump ? 1.55 : 2.8,
+          ease: isDirectJump ? [0.22, 1, 0.36, 1] : 'easeInOut',
         });
       }
     } else if (playProgress.get() > 0.02) {
@@ -818,6 +910,17 @@ export function Block7Frame169393({
   const answerVisibility = useTransform(answerDrawProgress, (p) =>
     p <= 0.005 ? 'hidden' : 'visible'
   );
+  const [isAnswerMasked, setIsAnswerMasked] = useState(
+    () => answerDrawProgress.get() < 0.995
+  );
+  useEffect(() => {
+    const sync = (p: number) => {
+      const next = p < 0.995;
+      setIsAnswerMasked((prev) => (prev === next ? prev : next));
+    };
+    sync(answerDrawProgress.get());
+    return answerDrawProgress.on('change', sync);
+  }, [answerDrawProgress]);
 
   const displayedItem = FAQ_ITEMS[displayedIndex];
 
@@ -850,7 +953,7 @@ export function Block7Frame169393({
             x: boxLayerX,
             y: boxLayerY,
             z: 16,
-            transformStyle: 'preserve-3d',
+            willChange: 'transform',
           }}
         >
         {/* Left tilted white answer box — draws in with comic marker strokes */}
@@ -967,52 +1070,66 @@ export function Block7Frame169393({
           }}
           data-node-id="170:466"
         >
-          <svg
-            viewBox="0 0 766 452"
-            className="block size-full overflow-visible"
-            xmlns="http://www.w3.org/2000/svg"
-          >
-            <defs>
-              <mask id={answerMaskId}>
-                <rect width="766" height="452" fill="black" />
-                <motion.path
-                  d={MARKER_PATH}
-                  transform="scale(0.766 0.452)"
-                  fill="none"
-                  stroke="white"
-                  strokeWidth={280}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  style={{ pathLength: answerDrawProgress }}
-                />
-                <motion.rect
-                  width="766"
-                  height="452"
-                  fill="white"
-                  style={{ opacity: answerFullFillOpacity }}
-                />
-              </mask>
-            </defs>
-            <foreignObject
-              x="0"
-              y="0"
-              width="766"
-              height="452"
-              mask={`url(#${answerMaskId})`}
+          {isAnswerMasked ? (
+            <svg
+              viewBox="0 0 766 452"
+              className="block size-full overflow-visible"
+              xmlns="http://www.w3.org/2000/svg"
             >
-              <div className="flex h-[452px] w-[766px] flex-col items-start justify-between">
-                <p className="w-full text-[49.356px] font-medium leading-[1.12] text-[#434343]">
-                  {displayedItem.question}
-                </p>
-                <p
-                  className="w-[760px] text-balance text-[33.836px] font-normal leading-[1.24] text-[#434343]"
-                  data-node-id="170:467"
-                >
-                  {displayedItem.answer}
-                </p>
-              </div>
-            </foreignObject>
-          </svg>
+              <defs>
+                <mask id={answerMaskId}>
+                  <rect width="766" height="452" fill="black" />
+                  <motion.path
+                    d={MARKER_PATH}
+                    transform="scale(0.766 0.452)"
+                    fill="none"
+                    stroke="white"
+                    strokeWidth={280}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    style={{ pathLength: answerDrawProgress }}
+                  />
+                  <motion.rect
+                    width="766"
+                    height="452"
+                    fill="white"
+                    style={{ opacity: answerFullFillOpacity }}
+                  />
+                </mask>
+              </defs>
+              <foreignObject
+                x="0"
+                y="0"
+                width="766"
+                height="452"
+                mask={`url(#${answerMaskId})`}
+              >
+                <div className="flex h-[452px] w-[766px] flex-col items-start justify-between">
+                  <p className="w-full text-[49.356px] font-medium leading-[1.12] text-[#434343]">
+                    {displayedItem.question}
+                  </p>
+                  <p
+                    className="w-[760px] text-balance text-[33.836px] font-normal leading-[1.24] text-[#434343]"
+                    data-node-id="170:467"
+                  >
+                    {displayedItem.answer}
+                  </p>
+                </div>
+              </foreignObject>
+            </svg>
+          ) : (
+            <div className="flex h-[452px] w-[766px] flex-col items-start justify-between">
+              <p className="w-full text-[49.356px] font-medium leading-[1.12] text-[#434343]">
+                {displayedItem.question}
+              </p>
+              <p
+                className="w-[760px] text-balance text-[33.836px] font-normal leading-[1.24] text-[#434343]"
+                data-node-id="170:467"
+              >
+                {displayedItem.answer}
+              </p>
+            </div>
+          )}
         </motion.div>
 
         {/* Right column: 7 clickable FAQ cards + per-card accents (3D parallax layer) */}
@@ -1022,7 +1139,7 @@ export function Block7Frame169393({
             x: cardsLayerX,
             y: cardsLayerY,
             z: 32,
-            transformStyle: 'preserve-3d',
+            willChange: 'transform',
           }}
         >
         {FAQ_ITEMS.map((item, idx) => (
@@ -1050,4 +1167,4 @@ export function Block7Frame169393({
       </motion.div>
     </motion.section>
   );
-}
+});

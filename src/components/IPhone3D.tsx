@@ -633,12 +633,14 @@ export function IPhone3D({ scrollYProgress }: IPhone3DProps) {
 
   useEffect(() => {
     if (!scrollYProgress) return;
-    // Allow 700ms initial shader/texture warmup on mount, then sleep while phone is hidden (v <= 0.11)
+    // Allow 550ms initial shader/texture warmup on mount, then sleep whenever phone is off-screen
     let warmed = false;
     const warmId = window.setTimeout(() => {
       warmed = true;
-      if (scrollYProgress.get() <= 0.11) setCanvasActive(false);
-    }, 700);
+      const v = scrollYProgress.get();
+      const shouldRun = v > 0.11 && v < 0.985;
+      setCanvasActive((prev) => (prev === shouldRun ? prev : shouldRun));
+    }, 550);
 
     const unsub = scrollYProgress.on('change', (v) => {
       if (!warmed) return;

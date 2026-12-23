@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { memo, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   motion,
   useMotionValue,
@@ -259,6 +259,7 @@ function DrawnCardLine({
 
 interface DrawnCardProps {
   card: (typeof CARDS)[number];
+  cardIndex: number;
   scrollYProgress: MotionValue<number>;
   smoothX: MotionValue<number>;
   smoothY: MotionValue<number>;
@@ -267,12 +268,14 @@ interface DrawnCardProps {
 
 function DrawnCard({
   card,
+  cardIndex,
   scrollYProgress,
   smoothX,
   smoothY,
   clock,
 }: DrawnCardProps) {
   const [innerLines, setInnerLines] = useState<string[]>([]);
+  const combinedInnerD = useMemo(() => innerLines.join(' '), [innerLines]);
   const videoRef = useRef<HTMLVideoElement>(null);
   const shapeId = 'card-shape-' + useId().replace(/:/g, '');
   const markerMaskId = 'card-marker-' + useId().replace(/:/g, '');
@@ -346,15 +349,33 @@ function DrawnCard({
 
   useEffect(() => {
     let loaded = false;
-    const unsub = scrollYProgress.on('change', (v) => {
+    let timerId = 0;
+    const triggerLoad = () => {
       const el = videoRef.current;
-      if (!el || loaded || v <= 0.001) return;
+      if (!el || loaded) return;
       loaded = true;
       el.preload = 'auto';
       el.load();
+    };
+    // Stagger WebM demuxer/decoder initialization across idle frames so entering Block 4 never spikes
+    timerId = window.setTimeout(() => {
+      if (typeof window.requestIdleCallback === 'function') {
+        window.requestIdleCallback(triggerLoad, { timeout: 600 });
+      } else {
+        triggerLoad();
+      }
+    }, 1800 + cardIndex * 450);
+
+    const unsub = scrollYProgress.on('change', (v) => {
+      if (loaded || v <= 0.001) return;
+      window.clearTimeout(timerId);
+      timerId = window.setTimeout(triggerLoad, cardIndex * 160);
     });
-    return unsub;
-  }, [scrollYProgress]);
+    return () => {
+      window.clearTimeout(timerId);
+      unsub();
+    };
+  }, [scrollYProgress, cardIndex]);
 
   // Docked amount once the pop-up sequence begins [0.17..0.22], then rises back up after Card 4 [0.74..0.79]
   const seqAmt = useTransform(scrollYProgress, (v) => {
@@ -436,6 +457,17 @@ function DrawnCard({
   const photoDrawLength = useTransform(activeAmt, (a) =>
     Math.min(1, Math.max(0, (a - 0.12) / 0.88))
   );
+  const [isPhotoMasked, setIsPhotoMasked] = useState(
+    () => photoDrawLength.get() < 0.995
+  );
+  useEffect(() => {
+    const sync = (p: number) => {
+      const next = p < 0.995;
+      setIsPhotoMasked((prev) => (prev === next ? prev : next));
+    };
+    sync(photoDrawLength.get());
+    return photoDrawLength.on('change', sync);
+  }, [photoDrawLength]);
 
   // Associated text beside the raised card (diagonal draw-in & draw-out)
   const textVisibility = useTransform(activeAmt, (a) =>
@@ -457,6 +489,24 @@ function DrawnCard({
 
   const linesWindow = card.end - card.outlineEnd;
   const lineCount = Math.max(1, innerLines.length);
+
+  const getLinesPhase = (v: number): 'hidden' | 'drawing' | 'solid' =>
+    v <= card.outlineEnd || v >= card.exitOutlineStart
+      ? 'hidden'
+      : v >= card.end && v <= card.exitStart
+        ? 'solid'
+        : 'drawing';
+  const [linesPhase, setLinesPhase] = useState<'hidden' | 'drawing' | 'solid'>(
+    () => getLinesPhase(scrollYProgress.get())
+  );
+  useEffect(() => {
+    const sync = (v: number) => {
+      const next = getLinesPhase(v);
+      setLinesPhase((prev) => (prev === next ? prev : next));
+    };
+    sync(scrollYProgress.get());
+    return scrollYProgress.on('change', sync);
+  }, [scrollYProgress, card.outlineEnd, card.end, card.exitStart, card.exitOutlineStart]);
 
   return (
     <>
@@ -488,33 +538,45 @@ function DrawnCard({
             />
           </svg>
 
-          {/* Each individual line on the card draws separately in sequence after the card appears, and reverses on exit */}
-          {innerLines.map((d, idx) => {
-            const step = linesWindow / lineCount;
-            const lineStart = card.outlineEnd + idx * step * 0.85;
-            const lineEnd = Math.min(card.end, lineStart + step * 1.15);
-            const exitLinesWindow = card.exitOutlineStart - card.exitStart;
-            const exitStep = exitLinesWindow / lineCount;
-            const revIdx = lineCount - 1 - idx;
-            const lineExitStart = card.exitStart + revIdx * exitStep * 0.85;
-            const lineExitEnd = Math.min(
-              card.exitOutlineStart,
-              lineExitStart + exitStep * 1.15
-            );
-            return (
-              <DrawnCardLine
-                key={idx}
-                d={d}
-                viewBox={card.viewBox}
-                scrollYProgress={scrollYProgress}
-                start={lineStart}
-                end={lineEnd}
-                exitStart={lineExitStart}
-                exitEnd={lineExitEnd}
-                index={idx}
-              />
-            );
-          })}
+          {/* Collapse 30+ inner line SVGs into 1 static path once drawn, unmount when hidden */}
+          {linesPhase === 'solid' && combinedInnerD ? (
+            <svg
+              viewBox={card.viewBox}
+              preserveAspectRatio="none"
+              className="pointer-events-none absolute inset-0 block size-full overflow-visible"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path d={combinedInnerD} fill="#007DE4" />
+            </svg>
+          ) : linesPhase === 'drawing' ? (
+            innerLines.map((d, idx) => {
+              const step = linesWindow / lineCount;
+              const lineStart = card.outlineEnd + idx * step * 0.85;
+              const lineEnd = Math.min(card.end, lineStart + step * 1.15);
+              const exitLinesWindow = card.exitOutlineStart - card.exitStart;
+              const exitStep = exitLinesWindow / lineCount;
+              const revIdx = lineCount - 1 - idx;
+              const lineExitStart = card.exitStart + revIdx * exitStep * 0.85;
+              const lineExitEnd = Math.min(
+                card.exitOutlineStart,
+                lineExitStart + exitStep * 1.15
+              );
+              return (
+                <DrawnCardLine
+                  key={idx}
+                  d={d}
+                  viewBox={card.viewBox}
+                  scrollYProgress={scrollYProgress}
+                  start={lineStart}
+                  end={lineEnd}
+                  exitStart={lineExitStart}
+                  exitEnd={lineExitEnd}
+                  index={idx}
+                />
+              );
+            })
+          ) : null}
         </div>
 
         {/* Comic 12fps WebM video illustration drawing in with realistic marker strokes inside the card */}
@@ -545,7 +607,10 @@ function DrawnCard({
                 />
               </mask>
             </defs>
-            <g clipPath={`url(#${shapeId})`} mask={`url(#${markerMaskId})`}>
+            <g
+              clipPath={`url(#${shapeId})`}
+              mask={isPhotoMasked ? `url(#${markerMaskId})` : undefined}
+            >
               <foreignObject x="0" y="0" width={vbW} height={vbH}>
                 <video
                   ref={videoRef}
@@ -590,7 +655,9 @@ function DrawnCard({
   );
 }
 
-export function Block4Frame106122({ scrollYProgress }: Block4Frame106122Props) {
+export const Block4Frame106122 = memo(function Block4Frame106122({
+  scrollYProgress,
+}: Block4Frame106122Props) {
   const [scale, setScale] = useState(1);
 
   const rawMouseX = useMotionValue(0);
@@ -612,15 +679,17 @@ export function Block4Frame106122({ scrollYProgress }: Block4Frame106122Props) {
       setScale(Math.min(1, sx, sy));
     };
     const handleMouseMove = (e: MouseEvent) => {
-      if (scrollYProgress.get() <= 0.001) return;
+      const v = scrollYProgress.get();
+      if (v <= 0.001 || v >= 0.995) return;
       rawMouseX.set((e.clientX / window.innerWidth) * 2 - 1);
       rawMouseY.set((e.clientY / window.innerHeight) * 2 - 1);
     };
 
     let rafId = 0;
     let running = false;
+    const isActive = (v: number) => v > 0.001 && v < 0.995;
     const tick = (time: number) => {
-      if (scrollYProgress.get() <= 0.001) {
+      if (!isActive(scrollYProgress.get())) {
         running = false;
         return;
       }
@@ -629,7 +698,7 @@ export function Block4Frame106122({ scrollYProgress }: Block4Frame106122Props) {
     };
 
     const startLoop = () => {
-      if (!running && scrollYProgress.get() > 0.001) {
+      if (!running && isActive(scrollYProgress.get())) {
         running = true;
         rafId = requestAnimationFrame(tick);
       }
@@ -637,7 +706,7 @@ export function Block4Frame106122({ scrollYProgress }: Block4Frame106122Props) {
 
     startLoop();
     const unsubScroll = scrollYProgress.on('change', (v) => {
-      if (v > 0.001) startLoop();
+      if (isActive(v)) startLoop();
     });
 
     updateScale();
@@ -694,10 +763,11 @@ export function Block4Frame106122({ scrollYProgress }: Block4Frame106122Props) {
           transformOrigin: 'center center',
         }}
       >
-        {CARDS.map((card) => (
+        {CARDS.map((card, idx) => (
           <DrawnCard
             key={card.nodeId}
             card={card}
+            cardIndex={idx}
             scrollYProgress={scrollYProgress}
             smoothX={smoothX}
             smoothY={smoothY}
@@ -749,4 +819,4 @@ export function Block4Frame106122({ scrollYProgress }: Block4Frame106122Props) {
       </div>
     </motion.section>
   );
-}
+});
