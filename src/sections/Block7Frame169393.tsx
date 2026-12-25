@@ -8,6 +8,8 @@ import {
   type MotionValue,
 } from 'framer-motion';
 
+import { TRANSLATIONS, type Lang } from '../i18n/translations';
+
 const BASE_WIDTH = 1920;
 const BASE_HEIGHT = 1080;
 
@@ -20,6 +22,7 @@ interface Block7Frame169393Props {
   onVisibleChange?: (visible: boolean) => void;
   /** Incremented on direct header jumps so off-target autonomous state resets immediately */
   resetSignal?: number;
+  lang?: Lang;
 }
 
 const FAQ_ITEMS = [
@@ -619,12 +622,16 @@ function FaqCardAccents({
 
 function FaqCard({
   item,
+  question,
+  shortQuestion,
   index,
   isActive,
   onSelect,
   playProgress,
 }: {
   item: (typeof FAQ_ITEMS)[number];
+  question: string;
+  shortQuestion: string;
   index: number;
   isActive: boolean;
   onSelect: () => void;
@@ -736,7 +743,7 @@ function FaqCard({
                 : 'linear-gradient(to right, black 82%, transparent 98%)',
             }}
           >
-            {isActive && index === 0 ? item.shortQuestion : item.question}
+            {isActive && index === 0 ? shortQuestion : question}
           </p>
         </div>
       </div>
@@ -749,7 +756,9 @@ export const Block7Frame169393 = memo(function Block7Frame169393({
   suppressed = false,
   onVisibleChange,
   resetSignal = 0,
+  lang = 'RU',
 }: Block7Frame169393Props) {
+  const faqTexts = TRANSLATIONS[lang].block7.items;
   const [scale, setScale] = useState(1);
   const [activeIndex, setActiveIndex] = useState(0);
   const [displayedIndex, setDisplayedIndex] = useState(0);
@@ -922,7 +931,7 @@ export const Block7Frame169393 = memo(function Block7Frame169393({
     return answerDrawProgress.on('change', sync);
   }, [answerDrawProgress]);
 
-  const displayedItem = FAQ_ITEMS[displayedIndex];
+  const displayedText = faqTexts[displayedIndex];
 
   return (
     <motion.section
@@ -1106,13 +1115,13 @@ export const Block7Frame169393 = memo(function Block7Frame169393({
               >
                 <div className="flex h-[452px] w-[766px] flex-col items-start justify-between">
                   <p className="w-full text-[49.356px] font-medium leading-[1.12] text-[#434343]">
-                    {displayedItem.question}
+                    {displayedText.question}
                   </p>
                   <p
                     className="w-[760px] text-balance text-[33.836px] font-normal leading-[1.24] text-[#434343]"
                     data-node-id="170:467"
                   >
-                    {displayedItem.answer}
+                    {displayedText.answer}
                   </p>
                 </div>
               </foreignObject>
@@ -1120,13 +1129,13 @@ export const Block7Frame169393 = memo(function Block7Frame169393({
           ) : (
             <div className="flex h-[452px] w-[766px] flex-col items-start justify-between">
               <p className="w-full text-[49.356px] font-medium leading-[1.12] text-[#434343]">
-                {displayedItem.question}
+                {displayedText.question}
               </p>
               <p
                 className="w-[760px] text-balance text-[33.836px] font-normal leading-[1.24] text-[#434343]"
                 data-node-id="170:467"
               >
-                {displayedItem.answer}
+                {displayedText.answer}
               </p>
             </div>
           )}
@@ -1146,6 +1155,8 @@ export const Block7Frame169393 = memo(function Block7Frame169393({
           <FaqCard
             key={item.id}
             item={item}
+            question={faqTexts[idx].question}
+            shortQuestion={faqTexts[idx].shortQuestion}
             index={idx}
             isActive={idx === activeIndex}
             onSelect={() => setActiveIndex(idx)}

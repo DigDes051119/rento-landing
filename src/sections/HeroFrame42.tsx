@@ -13,10 +13,12 @@ const HERO_START_DELAY = 3.65; // Starts smoothly as loader backdrop dissolves a
 
 interface HeroFrame42Props {
   scrollYProgress?: MotionValue<number>;
+  lang?: 'RU' | 'KG' | 'EN';
 }
 
 export const HeroFrame42 = memo(function HeroFrame42({
   scrollYProgress,
+  lang = 'RU',
 }: HeroFrame42Props) {
   const [scale, setScale] = useState(1);
   const frame1Ref = useRef<HTMLDivElement>(null);
@@ -183,7 +185,221 @@ export const HeroFrame42 = memo(function HeroFrame42({
           className="absolute inset-[0_-4px_0_4px]"
           data-name="Texts layer"
         >
-          {/* без лишней (flies in from right with blur) */}
+          {lang === 'KG' ? (
+            <>
+              {/* KG: боорлору (right) */}
+              <motion.div
+                className="absolute left-[calc(50%+503px)] top-[calc(50%-3px)] h-[190px] w-[718px] -translate-x-1/2 -translate-y-1/2"
+                style={{ x: bezLishneyX, y: bezLishneyY, willChange: 'transform' }}
+              >
+                <motion.div
+                  style={{
+                    x: bezLishneyExitX,
+                    opacity: bezLishneyExitOpacity,
+                    filter: bezLishneyExitBlur,
+                  }}
+                  className="h-full w-full"
+                >
+                  <motion.div
+                    className="absolute inset-[-8.32%_-2.2%]"
+                    initial={{ x: 140, filter: 'blur(10px)', opacity: 0 }}
+                    animate={{ x: 0, filter: 'blur(0px)', opacity: 1 }}
+                    transition={{
+                      duration: 1.25,
+                      delay: HERO_START_DELAY + 0.4,
+                      ease: [0.16, 1, 0.3, 1],
+                    }}
+                  >
+                    <img
+                      alt="боорлору"
+                      className="block size-full max-w-none"
+                      src="/images/hero-4-2/title-boorloru-kg.webp"
+                    />
+                  </motion.div>
+                </motion.div>
+              </motion.div>
+
+              {/* KG: Тоо (left) */}
+              <motion.div
+                className="absolute left-[calc(50%-493.5px)] top-[calc(50%-206.35px)] h-[177px] w-[553px] -translate-x-1/2 -translate-y-1/2"
+                style={{ x: sklonyX, y: sklonyY, willChange: 'transform' }}
+              >
+                <motion.div
+                  style={{
+                    x: sklonyExitX,
+                    opacity: sklonyExitOpacity,
+                    filter: sklonyExitBlur,
+                  }}
+                  className="h-full w-full"
+                >
+                  <motion.div
+                    className="absolute inset-[-8.93%_-2.86%]"
+                    initial={{ x: -140, filter: 'blur(10px)', opacity: 0 }}
+                    animate={{ x: 0, filter: 'blur(0px)', opacity: 1 }}
+                    transition={{
+                      duration: 1.25,
+                      delay: HERO_START_DELAY,
+                      ease: [0.16, 1, 0.3, 1],
+                    }}
+                  >
+                    <img
+                      alt="Тоо"
+                      className="block size-full max-w-none"
+                      src="/images/hero-4-2/title-too-kg.webp"
+                    />
+                  </motion.div>
+                </motion.div>
+              </motion.div>
+
+              {/* KG: ашыкча + убарасыз (bottom row, animated together) */}
+              <motion.div
+                className="pointer-events-none absolute inset-0"
+                style={{ x: volokityX, y: volokityY, willChange: 'transform' }}
+              >
+                <motion.div
+                  style={{
+                    y: volokityExitY,
+                    opacity: volokityExitOpacity,
+                    filter: volokityExitBlur,
+                  }}
+                  className="relative h-full w-full"
+                >
+                  <motion.div
+                    className="relative h-full w-full"
+                    initial={{ y: 110, filter: 'blur(10px)', opacity: 0 }}
+                    animate={{ y: 0, filter: 'blur(0px)', opacity: 1 }}
+                    transition={{
+                      duration: 1.25,
+                      delay: HERO_START_DELAY + 0.8,
+                      ease: [0.16, 1, 0.3, 1],
+                    }}
+                  >
+                    {/* KG: ашыкча (bottom left) */}
+                    <div className="absolute left-[calc(50%-498.5px)] top-[calc(50%+268px)] h-[188px] w-[735px] -translate-x-1/2 -translate-y-1/2">
+                      <div className="absolute inset-[-8.4%_-2.15%]">
+                        <img
+                          alt="ашыкча"
+                          className="block size-full max-w-none"
+                          src="/images/hero-4-2/title-ashykcha-kg.webp"
+                        />
+                      </div>
+                    </div>
+
+                    {/* KG: убарасыз (bottom right) */}
+                    <div className="absolute left-[calc(50%+438.85px)] top-[calc(50%+268px)] h-[188px] w-[797.693px] -translate-x-1/2 -translate-y-1/2">
+                      <div className="absolute inset-[-8.4%_-1.98%]">
+                        <img
+                          alt="убарасыз"
+                          className="block size-full max-w-none"
+                          src="/images/hero-4-2/title-ubarasyz-kg.webp"
+                        />
+                      </div>
+                    </div>
+                  </motion.div>
+                </motion.div>
+              </motion.div>
+            </>
+          ) : lang === 'EN' ? (
+            <>
+              {/* EN: free (right) */}
+              <motion.div
+                className="absolute left-[calc(50%+493.5px)] top-[calc(50%-17.32px)] h-[168.631px] w-[685px] -translate-x-1/2 -translate-y-1/2"
+                style={{ x: bezLishneyX, y: bezLishneyY, willChange: 'transform' }}
+              >
+                <motion.div
+                  style={{
+                    x: bezLishneyExitX,
+                    opacity: bezLishneyExitOpacity,
+                    filter: bezLishneyExitBlur,
+                  }}
+                  className="h-full w-full"
+                >
+                  <motion.div
+                    className="absolute inset-[-9.37%_-2.31%]"
+                    initial={{ x: 140, filter: 'blur(10px)', opacity: 0 }}
+                    animate={{ x: 0, filter: 'blur(0px)', opacity: 1 }}
+                    transition={{
+                      duration: 1.25,
+                      delay: HERO_START_DELAY + 0.4,
+                      ease: [0.16, 1, 0.3, 1],
+                    }}
+                  >
+                    <img
+                      alt="free"
+                      className="block size-full max-w-none"
+                      src="/images/hero-4-2/title-free-en.webp"
+                    />
+                  </motion.div>
+                </motion.div>
+              </motion.div>
+
+              {/* EN: Hassle- (left) */}
+              <motion.div
+                className="absolute left-[calc(50%-507.96px)] top-[calc(50%-182.21px)] h-[166.964px] w-[618.083px] -translate-x-1/2 -translate-y-1/2"
+                style={{ x: sklonyX, y: sklonyY, willChange: 'transform' }}
+              >
+                <motion.div
+                  style={{
+                    x: sklonyExitX,
+                    opacity: sklonyExitOpacity,
+                    filter: sklonyExitBlur,
+                  }}
+                  className="h-full w-full"
+                >
+                  <motion.div
+                    className="absolute inset-[-9.46%_-2.56%]"
+                    initial={{ x: -140, filter: 'blur(10px)', opacity: 0 }}
+                    animate={{ x: 0, filter: 'blur(0px)', opacity: 1 }}
+                    transition={{
+                      duration: 1.25,
+                      delay: HERO_START_DELAY,
+                      ease: [0.16, 1, 0.3, 1],
+                    }}
+                  >
+                    <img
+                      alt="Hassle-"
+                      className="block size-full max-w-none"
+                      src="/images/hero-4-2/title-hassle-en.webp"
+                    />
+                  </motion.div>
+                </motion.div>
+              </motion.div>
+
+              {/* EN: slopes (bottom) */}
+              <motion.div
+                className="absolute left-[calc(50%-7.11px)] top-[calc(50%+268px)] h-[188px] w-[1714.827px] -translate-x-1/2 -translate-y-1/2"
+                style={{ x: volokityX, y: volokityY, willChange: 'transform' }}
+              >
+                <motion.div
+                  style={{
+                    y: volokityExitY,
+                    opacity: volokityExitOpacity,
+                    filter: volokityExitBlur,
+                  }}
+                  className="h-full w-full"
+                >
+                  <motion.div
+                    className="absolute inset-[-8.4%_-0.92%]"
+                    initial={{ y: 110, filter: 'blur(10px)', opacity: 0 }}
+                    animate={{ y: 0, filter: 'blur(0px)', opacity: 1 }}
+                    transition={{
+                      duration: 1.25,
+                      delay: HERO_START_DELAY + 0.8,
+                      ease: [0.16, 1, 0.3, 1],
+                    }}
+                  >
+                    <img
+                      alt="slopes"
+                      className="block size-full max-w-none"
+                      src="/images/hero-4-2/title-slopes-en.webp"
+                    />
+                  </motion.div>
+                </motion.div>
+              </motion.div>
+            </>
+          ) : (
+            <>
+              {/* RU: без лишней (flies in from right with blur) */}
           <motion.div
             className="absolute left-[calc(50%+186.68px)] top-[calc(50%+6.41px)] h-[254.829px] w-[1385.365px] -translate-x-1/2 -translate-y-1/2"
             data-node-id="31:886"
@@ -284,6 +500,8 @@ export const HeroFrame42 = memo(function HeroFrame42({
             </motion.div>
             </motion.div>
           </motion.div>
+            </>
+          )}
         </div>
 
         {/* Layer 2: Snowboarder & vectors (above texture) */}

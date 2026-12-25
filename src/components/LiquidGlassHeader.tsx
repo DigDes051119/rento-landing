@@ -7,6 +7,7 @@ import {
   GlassButtonGroupItem,
 } from './liquid-glass/glass-button-group';
 import { GlassLayer } from './liquid-glass/glass-layer';
+import { TRANSLATIONS } from '../i18n/translations';
 
 export const NAV_ITEMS = [
   {
@@ -56,13 +57,15 @@ export const NAV_ITEMS = [
 type NavValue = (typeof NAV_ITEMS)[number]['value'];
 
 const LANG_ITEMS = ['RU', 'KG', 'EN'] as const;
-type LangValue = (typeof LANG_ITEMS)[number];
+export type LangValue = (typeof LANG_ITEMS)[number];
 
 interface LiquidGlassHeaderProps {
   logoDocked: boolean;
   onNavigate?: (entryProgress: number, settleProgress: number) => void;
   snowEnabled: boolean;
   onToggleSnow: () => void;
+  lang: LangValue;
+  onLangChange: (lang: LangValue) => void;
 }
 
 export const LiquidGlassHeader = memo(function LiquidGlassHeader({
@@ -70,6 +73,8 @@ export const LiquidGlassHeader = memo(function LiquidGlassHeader({
   onNavigate,
   snowEnabled,
   onToggleSnow,
+  lang,
+  onLangChange,
 }: LiquidGlassHeaderProps) {
   const [active, setActive] = useState<NavValue>('home');
   const [menuPulse, setMenuPulse] = useState(0);
@@ -81,12 +86,12 @@ export const LiquidGlassHeader = memo(function LiquidGlassHeader({
   const lastMenuMeasureRef = useRef(0);
   const lastLangMeasureRef = useRef(0);
 
-  const [lang, setLang] = useState<LangValue>('RU');
   const [langOpen, setLangOpen] = useState(false);
   const [langPulse, setLangPulse] = useState(0);
   const langContainerRef = useRef<HTMLDivElement>(null);
   const langPillRef = useRef<HTMLDivElement>(null);
   const langCloseTimerRef = useRef(0);
+  const t = TRANSLATIONS[lang].header;
   const activeLangIndex = LANG_ITEMS.indexOf(lang);
 
   useEffect(() => {
@@ -145,7 +150,7 @@ export const LiquidGlassHeader = memo(function LiquidGlassHeader({
     updatePill();
     window.addEventListener('resize', updatePill);
     return () => window.removeEventListener('resize', updatePill);
-  }, [active, logoDocked]);
+  }, [active, logoDocked, lang]);
 
   const handleNavClick = (item: (typeof NAV_ITEMS)[number]) => {
     navLockUntilRef.current = performance.now() + 550;
@@ -182,7 +187,7 @@ export const LiquidGlassHeader = memo(function LiquidGlassHeader({
             <div
               ref={menuGroupRef}
               role="radiogroup"
-              aria-label="Навигация"
+              aria-label={t.navAria}
               data-glass-host=""
               className="relative isolate inline-flex items-center gap-0.5 rounded-full bg-white/95 p-1 brightness-105"
             >
@@ -236,7 +241,7 @@ export const LiquidGlassHeader = memo(function LiquidGlassHeader({
                         : 'text-slate-800 hover:text-slate-950'
                     }`}
                   >
-                    {item.label}
+                    {t.nav[item.value]}
                   </button>
                 );
               })}
@@ -313,7 +318,7 @@ export const LiquidGlassHeader = memo(function LiquidGlassHeader({
           className="pointer-events-auto flex items-center justify-end gap-2.5"
         >
           <div className="flex items-center gap-2 rounded-full border border-white/65 bg-white/65 p-1.5 shadow-[0_6px_20px_rgba(0,125,228,0.06)] backdrop-blur-md">
-            <GlassButtonGroup aria-label="Снегопад" size="lg">
+            <GlassButtonGroup aria-label={t.snowAria} size="lg">
               <GlassButtonGroup
                 className={
                   snowEnabled
@@ -323,12 +328,8 @@ export const LiquidGlassHeader = memo(function LiquidGlassHeader({
               >
                 <GlassButtonGroupItem
                   aria-pressed={snowEnabled}
-                  aria-label={
-                    snowEnabled ? 'Выключить снегопад' : 'Включить снегопад'
-                  }
-                  title={
-                    snowEnabled ? 'Выключить снегопад' : 'Включить снегопад'
-                  }
+                  aria-label={snowEnabled ? t.snowOff : t.snowOn}
+                  title={snowEnabled ? t.snowOff : t.snowOn}
                   className="h-12 w-12 px-0"
                   onClick={onToggleSnow}
                 >
@@ -339,7 +340,7 @@ export const LiquidGlassHeader = memo(function LiquidGlassHeader({
 
             {/* Compact Liquid Glass language dropdown trigger + animated vertical switcher */}
             <div ref={langContainerRef} className="relative">
-              <GlassButtonGroup aria-label="Выбор языка" size="lg">
+              <GlassButtonGroup aria-label={t.langAria} size="lg">
                 <GlassButtonGroup className="bg-[#007DE4] text-white brightness-105">
                   <GlassButtonGroupItem
                     aria-haspopup="listbox"
@@ -376,7 +377,7 @@ export const LiquidGlassHeader = memo(function LiquidGlassHeader({
                   >
                     <div
                       role="radiogroup"
-                      aria-label="Выбор языка"
+                      aria-label={t.langAria}
                       data-glass-host=""
                       className="relative isolate flex flex-col items-center gap-1 rounded-[22px] bg-white/95 p-1 brightness-105"
                     >
@@ -425,7 +426,7 @@ export const LiquidGlassHeader = memo(function LiquidGlassHeader({
                             onClick={() => {
                               window.clearTimeout(langCloseTimerRef.current);
                               if (lang !== item) {
-                                setLang(item);
+                                onLangChange(item);
                                 setLangPulse((p) => p + 1);
                               }
                               langCloseTimerRef.current = window.setTimeout(
@@ -449,7 +450,7 @@ export const LiquidGlassHeader = memo(function LiquidGlassHeader({
               </AnimatePresence>
             </div>
 
-            <GlassButtonGroup aria-label="Для партнеров" size="lg">
+            <GlassButtonGroup aria-label={t.partnersAria} size="lg">
               <GlassButtonGroup className="bg-white/95 text-slate-800 brightness-105">
                 <GlassButtonGroupItem
                   className="h-12 px-3.5 text-[13px]"
@@ -457,14 +458,14 @@ export const LiquidGlassHeader = memo(function LiquidGlassHeader({
                     window.location.hash = 'partners';
                   }}
                 >
-                  <span>Для партнеров</span>
+                  <span>{t.partners}</span>
                 </GlassButtonGroupItem>
               </GlassButtonGroup>
             </GlassButtonGroup>
           </div>
 
           <div className="rounded-full border border-white/65 bg-white/65 p-1.5 shadow-[0_6px_20px_rgba(0,125,228,0.06)] backdrop-blur-md">
-            <GlassButtonGroup aria-label="Скачать приложение" size="lg">
+            <GlassButtonGroup aria-label={t.downloadAria} size="lg">
               <GlassButtonGroup className="bg-white/95 text-slate-900 brightness-105">
                 <GlassButtonGroupItem
                   className="h-12 px-3 text-sm"

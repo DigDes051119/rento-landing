@@ -14,9 +14,13 @@ import { Block6Frame138405 } from './sections/Block6Frame138405';
 import { Block7Frame169393 } from './sections/Block7Frame169393';
 import { Block8Frame175440 } from './sections/Block8Frame175440';
 import { BottomEdgeWarp } from './components/BottomEdgeWarp';
-import { LiquidGlassHeader } from './components/LiquidGlassHeader';
+import {
+  LiquidGlassHeader,
+  type LangValue,
+} from './components/LiquidGlassHeader';
 import { RealisticSnowfall } from './components/RealisticSnowfall';
 import { SiteFooter } from './components/SiteFooter';
+import { TRANSLATIONS } from './i18n/translations';
 
 const loadIPhone3D = () => import('./components/IPhone3D');
 const IPhone3D = lazy(() =>
@@ -51,6 +55,7 @@ export default function App() {
   const [b8Visible, setB8Visible] = useState(false);
   const [warmStage, setWarmStage] = useState(0);
   const [snowEnabled, setSnowEnabled] = useState(true);
+  const [lang, setLang] = useState<LangValue>('RU');
   const [stageTransitioning, setStageTransitioning] = useState(false);
   const [navJumpId, setNavJumpId] = useState(0);
   const navTimersRef = useRef<number[]>([]);
@@ -92,6 +97,12 @@ export default function App() {
       navTimersRef.current.forEach((id) => window.clearTimeout(id));
     };
   }, []);
+
+  useEffect(() => {
+    const meta = TRANSLATIONS[lang].meta;
+    document.documentElement.lang = meta.htmlLang;
+    document.title = meta.title;
+  }, [lang]);
 
   useEffect(() => {
     // Dock loader logo directly into header pill after drawing completes
@@ -200,6 +211,8 @@ export default function App() {
         onNavigate={handleNavigateSection}
         snowEnabled={snowEnabled}
         onToggleSnow={handleToggleSnow}
+        lang={lang}
+        onLangChange={setLang}
       />
       <BottomEdgeWarp />
       <main data-glass-ignore="" className="relative bg-white text-slate-900">
@@ -234,22 +247,23 @@ export default function App() {
             >
             {/* Hero block */}
             <div className="relative z-0 h-full w-full">
-              <HeroFrame42 scrollYProgress={b123Progress} />
+              <HeroFrame42 scrollYProgress={b123Progress} lang={lang} />
             </div>
 
             {/* Staggered pre-warmed section shells: mounted one-by-one in idle frames, 0 ms/frame when display:none */}
             {warmStage >= 1 && (
-              <Block3Frame8168 scrollYProgress={b123Progress} />
+              <Block3Frame8168 scrollYProgress={b123Progress} lang={lang} />
             )}
 
             {warmStage >= 2 && (
-              <Block4Frame106122 scrollYProgress={b4Progress} />
+              <Block4Frame106122 scrollYProgress={b4Progress} lang={lang} />
             )}
 
             {warmStage >= 3 && (
               <Block5Frame129122
                 scrollYProgress={b5Progress}
                 suppressed={b6Visible}
+                lang={lang}
               />
             )}
 
@@ -259,6 +273,7 @@ export default function App() {
                 onVisibleChange={setB6Visible}
                 suppressed={b7Visible}
                 resetSignal={navJumpId}
+                lang={lang}
               />
             )}
 
@@ -268,6 +283,7 @@ export default function App() {
                 suppressed={b6Visible || b8Visible}
                 onVisibleChange={setB7Visible}
                 resetSignal={navJumpId}
+                lang={lang}
               />
             )}
 
@@ -277,6 +293,7 @@ export default function App() {
                 suppressed={b7Visible}
                 onVisibleChange={setB8Visible}
                 resetSignal={navJumpId}
+                lang={lang}
               />
             )}
 
@@ -300,7 +317,7 @@ export default function App() {
             </motion.div>
           </div>
         </div>
-        <SiteFooter onNavigate={handleNavigateSection} />
+        <SiteFooter onNavigate={handleNavigateSection} lang={lang} />
       </main>
     </SmoothScroll>
   );

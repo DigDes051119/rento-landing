@@ -1,15 +1,20 @@
 import { memo } from 'react';
 import { motion } from 'framer-motion';
 import { LOGO_PATHS } from './LogoDrawLoader';
-import { NAV_ITEMS } from './LiquidGlassHeader';
+import { NAV_ITEMS, type LangValue } from './LiquidGlassHeader';
+import { TRANSLATIONS } from '../i18n/translations';
 
 interface SiteFooterProps {
   onNavigate: (entryProgress: number, settleProgress: number) => void;
+  lang?: LangValue;
 }
 
 export const SiteFooter = memo(function SiteFooter({
   onNavigate,
+  lang = 'RU',
 }: SiteFooterProps) {
+  const t = TRANSLATIONS[lang].footer;
+  const navT = TRANSLATIONS[lang].header.nav;
   return (
     <footer
       className="relative z-[45] overflow-hidden bg-transparent pb-8 pt-6"
@@ -65,7 +70,7 @@ export const SiteFooter = memo(function SiteFooter({
                       }}
                       className="inline-flex h-11 items-center justify-center rounded-full bg-[#007DE4] px-6 text-[16px] font-semibold text-white transition hover:brightness-110"
                     >
-                      Забронировать онлайн
+                      {t.bookOnline}
                     </a>
                     <a
                       href="#app-store"
@@ -100,7 +105,7 @@ export const SiteFooter = memo(function SiteFooter({
                 <div className="flex flex-col gap-8 sm:flex-row sm:gap-12">
                   <div>
                     <h4 className="text-[16px] font-bold uppercase tracking-wider text-[#007DE4]">
-                      Разделы сайта
+                      {t.sectionsTitle}
                     </h4>
                     <ul className="mt-3.5 grid grid-cols-2 gap-x-8 gap-y-2.5 text-[16px] sm:grid-cols-3">
                       {NAV_ITEMS.map((item) => (
@@ -115,7 +120,7 @@ export const SiteFooter = memo(function SiteFooter({
                             }
                             className="cursor-pointer whitespace-nowrap text-slate-700 transition-colors hover:text-[#007DE4]"
                           >
-                            {item.label}
+                            {navT[item.value]}
                           </button>
                         </li>
                       ))}
@@ -124,7 +129,7 @@ export const SiteFooter = memo(function SiteFooter({
 
                   <div>
                     <h4 className="text-[16px] font-bold uppercase tracking-wider text-[#007DE4]">
-                      Контакты
+                      {t.contactsTitle}
                     </h4>
                     <ul className="mt-3.5 space-y-2.5 text-[16px]">
                       <li>
@@ -156,13 +161,13 @@ export const SiteFooter = memo(function SiteFooter({
                     href="#privacy"
                     className="transition-colors hover:text-[#007DE4] hover:underline underline-offset-4"
                   >
-                    Политика конфиденциальности
+                    {t.privacy}
                   </a>
                   <a
                     href="#terms"
                     className="transition-colors hover:text-[#007DE4] hover:underline underline-offset-4"
                   >
-                    Условия использования
+                    {t.terms}
                   </a>
                 </div>
               </div>

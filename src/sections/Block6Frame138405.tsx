@@ -8,6 +8,8 @@ import {
   type MotionValue,
 } from 'framer-motion';
 
+import { TRANSLATIONS } from '../i18n/translations';
+
 const BASE_WIDTH = 1920;
 const BASE_HEIGHT = 1080;
 
@@ -20,6 +22,7 @@ interface Block6Frame138405Props {
   suppressed?: boolean;
   /** Incremented on direct header jumps so off-target autonomous state resets immediately */
   resetSignal?: number;
+  lang?: 'RU' | 'KG' | 'EN';
 }
 
 function easeOutCubic(t: number) {
@@ -434,6 +437,7 @@ export const Block6Frame138405 = memo(function Block6Frame138405({
   onVisibleChange,
   suppressed = false,
   resetSignal = 0,
+  lang = 'RU',
 }: Block6Frame138405Props) {
   const [scale, setScale] = useState(1);
 
@@ -692,9 +696,21 @@ export const Block6Frame138405 = memo(function Block6Frame138405({
           data-name="каталог и классы"
         >
           <img
-            alt="КАТАЛОГ И КЛАССЫ"
+            alt={
+              lang === 'KG'
+                ? 'КАТАЛОГ ЖАНА'
+                : lang === 'EN'
+                  ? 'GEAR CATALOG'
+                  : 'КАТАЛОГ И КЛАССЫ'
+            }
             className="absolute inset-0 block size-full max-w-none"
-            src="/images/block-6/title-katalog.svg"
+            src={
+              lang === 'KG'
+                ? '/images/block-6/title-1-kg.svg'
+                : lang === 'EN'
+                  ? '/images/block-6/title-1-en.svg'
+                  : '/images/block-6/title-katalog.svg'
+            }
           />
         </motion.div>
 
@@ -713,9 +729,21 @@ export const Block6Frame138405 = memo(function Block6Frame138405({
           data-name="инвентаря"
         >
           <img
-            alt="ИНВЕНТАРЯ"
+            alt={
+              lang === 'KG'
+                ? 'ИНВЕНТАРЬ'
+                : lang === 'EN'
+                  ? 'RENTAL TIERS'
+                  : 'ИНВЕНТАРЯ'
+            }
             className="absolute inset-0 block size-full max-w-none"
-            src="/images/block-6/title-inventarya.svg"
+            src={
+              lang === 'KG'
+                ? '/images/block-6/title-2-kg.svg'
+                : lang === 'EN'
+                  ? '/images/block-6/title-2-en.svg'
+                  : '/images/block-6/title-inventarya.svg'
+            }
           />
         </motion.div>
 
@@ -796,9 +824,9 @@ export const Block6Frame138405 = memo(function Block6Frame138405({
             >
               <div className="flex-none rotate-[0.37deg]">
                 <p className="relative whitespace-nowrap text-[49.356px] font-medium leading-[0] text-[#434343]">
-                  <span className="leading-normal">Класс </span>
+                  <span className="leading-normal">{TRANSLATIONS[lang].block6.cards[0].prefix}</span>
                   <span className="font-semibold leading-normal text-[#007de4]">
-                    Basic
+                    {TRANSLATIONS[lang].block6.cards[0].tier}
                   </span>
                 </p>
               </div>
@@ -809,8 +837,7 @@ export const Block6Frame138405 = memo(function Block6Frame138405({
             >
               <div className="flex-none rotate-[0.37deg]">
                 <p className="relative w-[486.743px] text-[33.836px] font-normal leading-normal text-[#434343]">
-                  Надёжный и комфортный инвентарь для тех, кто только делает
-                  первые шаги на склоне или ценит экономию.
+                  {TRANSLATIONS[lang].block6.cards[0].lines[0]}
                 </p>
               </div>
             </div>
@@ -843,9 +870,9 @@ export const Block6Frame138405 = memo(function Block6Frame138405({
             >
               <div className="flex-none rotate-[0.37deg]">
                 <p className="relative whitespace-nowrap text-[49.356px] font-medium leading-[0] text-[#434343]">
-                  <span className="leading-normal">Класс </span>
+                  <span className="leading-normal">{TRANSLATIONS[lang].block6.cards[1].prefix}</span>
                   <span className="font-semibold leading-normal text-[#007de4]">
-                    Premium
+                    {TRANSLATIONS[lang].block6.cards[1].tier}
                   </span>
                 </p>
               </div>
@@ -856,8 +883,7 @@ export const Block6Frame138405 = memo(function Block6Frame138405({
             >
               <div className="flex-none rotate-[0.37deg]">
                 <p className="relative w-[486.743px] text-[33.836px] font-normal leading-normal text-[#434343]">
-                  Современное снаряжение известных брендов для уверенно
-                  катающихся любителей.
+                  {TRANSLATIONS[lang].block6.cards[1].lines[0]}
                 </p>
               </div>
             </div>
@@ -890,9 +916,9 @@ export const Block6Frame138405 = memo(function Block6Frame138405({
             >
               <div className="flex-none rotate-[0.37deg]">
                 <p className="relative whitespace-nowrap text-[49.356px] font-medium leading-[0] text-[#434343]">
-                  <span className="leading-normal">Класс </span>
+                  <span className="leading-normal">{TRANSLATIONS[lang].block6.cards[2].prefix}</span>
                   <span className="font-semibold leading-normal text-[#007de4]">
-                    Professional
+                    {TRANSLATIONS[lang].block6.cards[2].tier}
                   </span>
                 </p>
               </div>
@@ -903,10 +929,10 @@ export const Block6Frame138405 = memo(function Block6Frame138405({
             >
               <div className="flex-none rotate-[0.37deg]">
                 <div className="relative w-[461.5px] text-[33.836px] font-normal leading-[0] text-[#434343]">
-                  <p className="mb-0 leading-normal">Топовые модели</p>
-                  <p className="mb-0 leading-normal">и экспертный инвентарь</p>
+                  <p className="mb-0 leading-normal">{TRANSLATIONS[lang].block6.cards[2].lines[0]}</p>
+                  <p className="mb-0 leading-normal">{TRANSLATIONS[lang].block6.cards[2].lines[1]}</p>
                   <p className="leading-normal">
-                    для максимальной скорости и жёсткого контроля.
+                    {TRANSLATIONS[lang].block6.cards[2].lines[2]}
                   </p>
                 </div>
               </div>
@@ -940,13 +966,13 @@ export const Block6Frame138405 = memo(function Block6Frame138405({
               className="whitespace-nowrap text-[28px] font-medium leading-tight text-white"
               data-node-id="148:573"
             >
-              Горнолыжные комплекты
+              {TRANSLATIONS[lang].block6.bars[0].title}
             </p>
             <p
               className="whitespace-nowrap text-[24px] font-normal leading-tight text-white"
               data-node-id="148:571"
             >
-              Лыжи, ботинки, палки, шлемы.
+              {TRANSLATIONS[lang].block6.bars[0].body}
             </p>
           </div>
         </motion.div>
@@ -977,13 +1003,13 @@ export const Block6Frame138405 = memo(function Block6Frame138405({
               className="whitespace-nowrap text-[28px] font-medium leading-tight text-white"
               data-node-id="148:587"
             >
-              Сноубордические комплекты
+              {TRANSLATIONS[lang].block6.bars[1].title}
             </p>
             <p
               className="whitespace-nowrap text-[24px] font-normal leading-tight text-white"
               data-node-id="148:588"
             >
-              Сноуборды и ботинки к ним.
+              {TRANSLATIONS[lang].block6.bars[1].body}
             </p>
           </div>
         </motion.div>
@@ -1014,13 +1040,13 @@ export const Block6Frame138405 = memo(function Block6Frame138405({
               className="whitespace-nowrap text-[28px] font-medium leading-tight text-white"
               data-node-id="148:598"
             >
-              Летнее оборудование
+              {TRANSLATIONS[lang].block6.bars[2].title}
             </p>
             <p
               className="whitespace-nowrap text-[24px] font-normal leading-tight text-white"
               data-node-id="148:599"
             >
-              Велосипеды, SUP-доски и другое.
+              {TRANSLATIONS[lang].block6.bars[2].body}
             </p>
           </div>
         </motion.div>

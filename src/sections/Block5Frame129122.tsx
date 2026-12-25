@@ -8,6 +8,8 @@ import {
   type MotionValue,
 } from 'framer-motion';
 
+import { TRANSLATIONS, type Lang } from '../i18n/translations';
+
 const BASE_WIDTH = 1920;
 const BASE_HEIGHT = 1080;
 
@@ -16,6 +18,7 @@ interface Block5Frame129122Props {
   scrollYProgress: MotionValue<number>;
   /** Keeps Block 5 hidden while Block 6 is still finishing its exit animation */
   suppressed?: boolean;
+  lang?: Lang;
 }
 
 const BLUE_BARS = [
@@ -330,7 +333,9 @@ function StepIllustration({
 export const Block5Frame129122 = memo(function Block5Frame129122({
   scrollYProgress,
   suppressed = false,
+  lang = 'RU',
 }: Block5Frame129122Props) {
+  const t = TRANSLATIONS[lang].block5;
   const [scale, setScale] = useState(1);
 
   const rawMouseX = useMotionValue(0);
@@ -545,8 +550,8 @@ export const Block5Frame129122 = memo(function Block5Frame129122({
           >
             <div className="flex-none rotate-[0.37deg]">
               <p className="relative w-[696.536px] text-[33.836px] font-normal leading-normal text-[#434343]">
-                <span className="font-bold">Скачайте приложение</span>
-                <span> и зарегистрируйтесь по номеру телефона.</span>
+                <span className="font-bold">{t.steps[0].bold}</span>
+                <span>{t.steps[0].rest}</span>
               </p>
             </div>
           </div>
@@ -592,8 +597,8 @@ export const Block5Frame129122 = memo(function Block5Frame129122({
           >
             <div className="flex-none rotate-[0.37deg]">
               <p className="relative w-[459.197px] text-[33.836px] font-normal leading-normal text-[#434343]">
-                <span className="font-bold">Выберите прокатную точку</span>
-                <span> и укажите даты поездки.</span>
+                <span className="font-bold">{t.steps[1].bold}</span>
+                <span>{t.steps[1].rest}</span>
               </p>
             </div>
           </div>
@@ -627,11 +632,8 @@ export const Block5Frame129122 = memo(function Block5Frame129122({
           <div className="relative flex h-[70px] w-[690px] shrink-0 items-center justify-center">
             <div className="flex-none rotate-[0.37deg]">
               <p className="relative w-[688px] text-[33.836px] font-normal leading-normal text-[#434343]">
-                <span className="font-bold">Укажите параметры</span>
-                <span>
-                  {' '}
-                  - рост, вес, размер ноги и выберите комплект инвентаря.
-                </span>
+                <span className="font-bold">{t.steps[2].bold}</span>
+                <span>{t.steps[2].rest}</span>
               </p>
             </div>
           </div>
@@ -677,8 +679,8 @@ export const Block5Frame129122 = memo(function Block5Frame129122({
           >
             <div className="flex-none rotate-[0.37deg]">
               <p className="relative w-[688px] text-[33.836px] font-normal leading-normal text-[#434343]">
-                <span className="font-bold">Оплатите бронь онлайн</span>
-                <span> через Finik и получите персональный офлайн QR-код.</span>
+                <span className="font-bold">{t.steps[3].bold}</span>
+                <span>{t.steps[3].rest}</span>
               </p>
             </div>
           </div>
@@ -724,11 +726,8 @@ export const Block5Frame129122 = memo(function Block5Frame129122({
           >
             <div className="flex-none rotate-[0.37deg]">
               <p className="relative w-[674.796px] text-[33.836px] font-normal leading-normal text-[#434343]">
-                <span className="font-bold">Приезжайте на базу</span>
-                <span>
-                  {' '}
-                  и сканируйте QR-код — снаряжение будет готово к выдаче.
-                </span>
+                <span className="font-bold">{t.steps[4].bold}</span>
+                <span>{t.steps[4].rest}</span>
               </p>
             </div>
           </div>

@@ -7,11 +7,14 @@ import {
   type MotionValue,
 } from 'framer-motion';
 
+import { TRANSLATIONS, type Lang } from '../i18n/translations';
+
 const BASE_WIDTH = 1920;
 const BASE_HEIGHT = 1080;
 
 interface Block3Frame8168Props {
   scrollYProgress: MotionValue<number>;
+  lang?: Lang;
 }
 
 interface DrawnRibbonProps {
@@ -219,7 +222,9 @@ function DrawnText({
 
 export const Block3Frame8168 = memo(function Block3Frame8168({
   scrollYProgress,
+  lang = 'RU',
 }: Block3Frame8168Props) {
+  const t = TRANSLATIONS[lang].block3;
   const [scale, setScale] = useState(1);
 
   // Smooth mouse parallax for ribbons + texts (active only when Block 3 is visible)
@@ -358,10 +363,18 @@ export const Block3Frame8168 = memo(function Block3Frame8168({
 
           {/* Enlarged Text 1: comic outline -> solid fill lettering draw */}
           <DrawnText
-            text="Выдача за 2–3 минуты"
-            className="absolute left-[calc(30%-320.09px)] top-[calc(50%-217.73px)] z-10 flex h-[153.162px] w-[437.093px] items-center justify-center"
+            text={t.ribbon1Title}
+            className={
+              lang === 'KG'
+                ? 'absolute left-[calc(30%-320.09px)] top-[calc(50%-177px)] z-10 flex h-[120px] items-center justify-start'
+                : 'absolute left-[calc(30%-320.09px)] top-[calc(50%-217.73px)] z-10 flex h-[153.162px] w-[437.093px] items-center justify-center'
+            }
             rotateClass="rotate-[-3.52deg]"
-            pClassName="relative w-[430px] text-[65.405px] font-semibold uppercase leading-[1.08]"
+            pClassName={
+              lang === 'KG'
+                ? 'relative whitespace-nowrap text-[68px] font-bold uppercase leading-[1.08]'
+                : 'relative w-[430px] text-[65.405px] font-semibold uppercase leading-[1.08]'
+            }
             scrollYProgress={scrollYProgress}
             start={0.6}
             end={0.63}
@@ -370,8 +383,12 @@ export const Block3Frame8168 = memo(function Block3Frame8168({
             nodeId="93:218"
           />
           <DrawnText
-            text="по цифровому QR-коду"
-            className="absolute left-[calc(30%-312.61px)] top-[calc(50%-49.61px)] z-10 flex h-[160.7px] w-[559.674px] items-center justify-center"
+            text={t.ribbon1Body}
+            className={
+              lang === 'KG'
+                ? 'absolute left-[calc(30%-312.61px)] top-[calc(50%-64px)] z-10 flex h-[160.7px] w-[559.674px] items-center justify-center'
+                : 'absolute left-[calc(30%-312.61px)] top-[calc(50%-49.61px)] z-10 flex h-[160.7px] w-[559.674px] items-center justify-center'
+            }
             rotateClass="rotate-[-3.52deg]"
             pClassName="relative w-[552px] text-[65.405px] font-normal uppercase leading-[1.08]"
             scrollYProgress={scrollYProgress}
@@ -437,10 +454,14 @@ export const Block3Frame8168 = memo(function Block3Frame8168({
 
         {/* Enlarged Text 2: comic outline -> solid fill lettering draw (right-to-left) */}
         <DrawnText
-          text="Прозрачные условия залога"
+          text={t.ribbon2Title}
           className="absolute left-[calc(80%+271.8px)] top-[calc(50%+45.5px)] z-10 flex h-[135.58px] w-[633.434px] -translate-x-full items-center justify-center"
           rotateClass="rotate-[2.71deg]"
-          pClassName="relative w-[629.132px] text-right text-[54.556px] font-bold uppercase leading-[1.08]"
+          pClassName={
+            lang === 'KG'
+              ? 'relative w-[629.132px] text-right text-[64px] font-bold uppercase leading-[1.08]'
+              : 'relative w-[629.132px] text-right text-[54.556px] font-bold uppercase leading-[1.08]'
+          }
           scrollYProgress={scrollYProgress}
           start={0.71}
           end={0.738}
@@ -450,10 +471,18 @@ export const Block3Frame8168 = memo(function Block3Frame8168({
           nodeId="94:246"
         />
         <DrawnText
-          text="быстрый возврат при сдаче оборудования"
-          className="absolute left-[calc(80%+267.63px)] top-[calc(50%+191.34px)] z-10 flex h-[135.58px] w-[633.434px] -translate-x-full items-center justify-center"
+          text={t.ribbon2Body}
+          className={
+            lang === 'KG'
+              ? 'absolute left-[calc(80%+267.63px)] top-[calc(50%+191.34px)] z-10 flex h-[135.58px] w-[780px] -translate-x-full items-center justify-end'
+              : 'absolute left-[calc(80%+267.63px)] top-[calc(50%+191.34px)] z-10 flex h-[135.58px] w-[633.434px] -translate-x-full items-center justify-center'
+          }
           rotateClass="rotate-[2.71deg]"
-          pClassName="relative w-[629.132px] text-right text-[54.556px] font-normal uppercase leading-[1.08]"
+          pClassName={
+            lang === 'KG'
+              ? 'relative w-[780px] whitespace-pre-line text-right text-[48px] font-normal uppercase leading-[1.1]'
+              : 'relative w-[629.132px] text-right text-[54.556px] font-normal uppercase leading-[1.08]'
+          }
           scrollYProgress={scrollYProgress}
           start={0.722}
           end={0.75}
@@ -508,10 +537,14 @@ export const Block3Frame8168 = memo(function Block3Frame8168({
 
           {/* Enlarged Text 3: comic outline -> solid fill lettering draw */}
           <DrawnText
-            text="Работает офлайн"
+            text={t.ribbon3Title}
             className="absolute left-[calc(30%-367.1px)] top-[calc(50%+47.01px)] z-10 flex h-[70.163px] w-[644.328px] items-center justify-center"
             rotateClass="rotate-[2.78deg]"
-            pClassName="relative w-[643.193px] text-[53.285px] font-semibold uppercase leading-[1.08]"
+            pClassName={
+              lang === 'KG'
+                ? 'relative w-[643.193px] text-[60px] font-bold uppercase leading-[1.08]'
+                : 'relative w-[643.193px] text-[53.285px] font-semibold uppercase leading-[1.08]'
+            }
             scrollYProgress={scrollYProgress}
             start={0.81}
             end={0.835}
@@ -520,7 +553,7 @@ export const Block3Frame8168 = memo(function Block3Frame8168({
             nodeId="93:219"
           />
           <DrawnText
-            text="QR-код брони открывается на склоне даже без интернета"
+            text={t.ribbon3Body}
             className="absolute left-[calc(30%-377.81px)] top-[calc(50%+121.6px)] z-10 flex h-[261.937px] w-[653.644px] items-center justify-center"
             rotateClass="rotate-[2.78deg]"
             pClassName="relative w-[643.193px] text-[53.285px] font-normal uppercase leading-[1.08]"

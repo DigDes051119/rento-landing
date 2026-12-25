@@ -7,12 +7,15 @@ import {
   type MotionValue,
 } from 'framer-motion';
 
+import { TRANSLATIONS } from '../i18n/translations';
+
 const BASE_WIDTH = 1920;
 const BASE_HEIGHT = 1080;
 
 interface Block4Frame106122Props {
   /** Normalized 0..1 progress for the entire Block 4 sequence */
   scrollYProgress: MotionValue<number>;
+  lang?: 'RU' | 'KG' | 'EN';
 }
 
 const CARDS = [
@@ -259,7 +262,10 @@ function DrawnCardLine({
 
 interface DrawnCardProps {
   card: (typeof CARDS)[number];
+  title: string;
+  body: string;
   cardIndex: number;
+  lang: 'RU' | 'KG' | 'EN';
   scrollYProgress: MotionValue<number>;
   smoothX: MotionValue<number>;
   smoothY: MotionValue<number>;
@@ -268,7 +274,10 @@ interface DrawnCardProps {
 
 function DrawnCard({
   card,
+  title,
+  body,
   cardIndex,
+  lang,
   scrollYProgress,
   smoothX,
   smoothY,
@@ -619,7 +628,7 @@ function DrawnCard({
                   loop
                   playsInline
                   preload="none"
-                  aria-label={card.title}
+                  aria-label={title}
                   className="block size-full max-w-none object-cover"
                 />
               </foreignObject>
@@ -629,34 +638,62 @@ function DrawnCard({
       </motion.div>
 
       {/* Text beside the raised card */}
-      <motion.div
-        className={card.titleClass}
-        style={{
-          visibility: textVisibility,
-          clipPath: textClip,
-        }}
-      >
-        <div className={`flex-none ${card.rotateClass}`}>
-          <p className={card.titlePClass}>{card.title}</p>
-        </div>
-      </motion.div>
-      <motion.div
-        className={card.bodyClass}
-        style={{
-          visibility: textVisibility,
-          clipPath: textClip,
-        }}
-      >
-        <div className={`flex-none ${card.rotateClass}`}>
-          <p className={card.bodyPClass}>{card.body}</p>
-        </div>
-      </motion.div>
+      {(lang === 'KG' || lang === 'EN') && cardIndex >= 1 ? (
+        <motion.div
+          className={
+            cardIndex === 1
+              ? 'absolute left-[calc(62.5%-208.9px)] top-[calc(50%-306px)] flex items-start justify-start'
+              : cardIndex === 2
+                ? 'absolute left-[calc(37.5%+214.04px)] top-[calc(50%-308.64px)] flex -translate-x-full items-start justify-end'
+                : 'absolute left-[calc(62.5%+176.91px)] top-[calc(50%-354px)] flex -translate-x-full items-start justify-end'
+          }
+          style={{
+            visibility: textVisibility,
+            clipPath: textClip,
+          }}
+        >
+          <div
+            className={`flex flex-none flex-col gap-[20px] ${card.rotateClass} ${
+              card.reverseText ? 'items-end text-right' : 'items-start text-left'
+            }`}
+          >
+            <p className={card.titlePClass}>{title}</p>
+            <p className={card.bodyPClass}>{body}</p>
+          </div>
+        </motion.div>
+      ) : (
+        <>
+          <motion.div
+            className={card.titleClass}
+            style={{
+              visibility: textVisibility,
+              clipPath: textClip,
+            }}
+          >
+            <div className={`flex-none ${card.rotateClass}`}>
+              <p className={card.titlePClass}>{title}</p>
+            </div>
+          </motion.div>
+          <motion.div
+            className={card.bodyClass}
+            style={{
+              visibility: textVisibility,
+              clipPath: textClip,
+            }}
+          >
+            <div className={`flex-none ${card.rotateClass}`}>
+              <p className={card.bodyPClass}>{body}</p>
+            </div>
+          </motion.div>
+        </>
+      )}
     </>
   );
 }
 
 export const Block4Frame106122 = memo(function Block4Frame106122({
   scrollYProgress,
+  lang = 'RU',
 }: Block4Frame106122Props) {
   const [scale, setScale] = useState(1);
 
@@ -767,7 +804,10 @@ export const Block4Frame106122 = memo(function Block4Frame106122({
           <DrawnCard
             key={card.nodeId}
             card={card}
+            title={TRANSLATIONS[lang].block4.cards[idx].title}
+            body={TRANSLATIONS[lang].block4.cards[idx].body}
             cardIndex={idx}
+            lang={lang}
             scrollYProgress={scrollYProgress}
             smoothX={smoothX}
             smoothY={smoothY}
@@ -790,9 +830,21 @@ export const Block4Frame106122 = memo(function Block4Frame106122({
           data-name="Старый формат"
         >
           <img
-            alt="Старый формат"
+            alt={
+              lang === 'KG'
+                ? 'Ижаранын эски'
+                : lang === 'EN'
+                  ? 'The old way'
+                  : 'Старый формат'
+            }
             className="absolute inset-0 block size-full max-w-none"
-            src="/images/block-4/title-staryy-format.svg"
+            src={
+              lang === 'KG'
+                ? '/images/block-4/title-1-kg.svg'
+                : lang === 'EN'
+                  ? '/images/block-4/title-1-en.svg'
+                  : '/images/block-4/title-staryy-format.svg'
+            }
           />
         </motion.div>
 
@@ -811,9 +863,17 @@ export const Block4Frame106122 = memo(function Block4Frame106122({
           data-name="проката"
         >
           <img
-            alt="проката"
+            alt={
+              lang === 'KG' ? 'форматы' : lang === 'EN' ? 'to rent' : 'проката'
+            }
             className="absolute inset-0 block size-full max-w-none"
-            src="/images/block-4/title-prokata.svg"
+            src={
+              lang === 'KG'
+                ? '/images/block-4/title-2-kg.svg'
+                : lang === 'EN'
+                  ? '/images/block-4/title-2-en.svg'
+                  : '/images/block-4/title-prokata.svg'
+            }
           />
         </motion.div>
       </div>

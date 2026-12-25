@@ -8,6 +8,8 @@ import {
   type MotionValue,
 } from 'framer-motion';
 
+import { TRANSLATIONS, type Lang } from '../i18n/translations';
+
 const BASE_WIDTH = 1920;
 const BASE_HEIGHT = 1080;
 
@@ -20,6 +22,7 @@ interface Block8Frame175440Props {
   onVisibleChange?: (visible: boolean) => void;
   /** Incremented on direct header jumps so off-target autonomous state resets immediately */
   resetSignal?: number;
+  lang?: Lang;
 }
 
 function easeOutCubic(t: number) {
@@ -90,7 +93,9 @@ export const Block8Frame175440 = memo(function Block8Frame175440({
   suppressed = false,
   onVisibleChange,
   resetSignal = 0,
+  lang = 'RU',
 }: Block8Frame175440Props) {
+  const t = TRANSLATIONS[lang].block8;
   const [scale, setScale] = useState(1);
   const playProgress = useMotionValue(0);
   const prevResetRef = useRef(resetSignal);
@@ -289,7 +294,7 @@ export const Block8Frame175440 = memo(function Block8Frame175440({
             >
               <div className="pointer-events-none absolute inset-0 overflow-hidden">
                 <img
-                  alt="Горнолыжные палки"
+                  alt={t.polesAlt}
                   className="absolute left-[-141.13%] top-[-14.06%] h-[239.06%] w-[241.13%] max-w-none"
                   src="/images/block-8/ski-equipment.webp"
                 />
@@ -353,7 +358,7 @@ export const Block8Frame175440 = memo(function Block8Frame175440({
                       fontFamily: "'Inter Tight', 'Guidy', system-ui, sans-serif",
                     }}
                   >
-                    ЗАПИСАТЬСЯ ОНЛАЙН
+                    {t.cta}
                   </p>
                 </div>
               </div>
@@ -432,7 +437,11 @@ export const Block8Frame175440 = memo(function Block8Frame175440({
 
         {/* Left Heading: ГОТОВЫ ПОКОРЯТЬ СКЛОНЫ */}
         <motion.div
-          className="pointer-events-none absolute left-[74px] top-[164px] flex h-[313.723px] w-[741.894px] items-center justify-center"
+          className={
+            lang === 'KG'
+              ? 'pointer-events-none absolute left-[74px] top-[164px] flex h-[313.723px] items-center justify-start'
+              : 'pointer-events-none absolute left-[74px] top-[164px] flex h-[313.723px] w-[741.894px] items-center justify-center'
+          }
           style={{ opacity: leftTitleOpacity, x: leftTitleX }}
           data-node-id="178:451"
         >
@@ -441,16 +450,20 @@ export const Block8Frame175440 = memo(function Block8Frame175440({
             style={{ x: titleParallaxX, y: titleParallaxY }}
           >
             <h2
-              className="m-0 text-[116.72px] font-semibold uppercase leading-[0.88] tracking-tight text-[#434343]"
+              className={
+                lang === 'KG'
+                  ? 'm-0 whitespace-nowrap text-[91px] font-semibold uppercase leading-[0.9] tracking-tight text-[#434343]'
+                  : 'm-0 text-[116.72px] font-semibold uppercase leading-[0.88] tracking-tight text-[#434343]'
+              }
               style={{
                 fontFamily: "'Inter Tight', 'Guidy', system-ui, sans-serif",
               }}
             >
-              Готовы
+              {t.headingLeft[0]}
               <br />
-              покорять
+              {t.headingLeft[1]}
               <br />
-              склоны
+              {t.headingLeft[2]}
             </h2>
           </motion.div>
         </motion.div>
@@ -466,14 +479,18 @@ export const Block8Frame175440 = memo(function Block8Frame175440({
             style={{ x: titleParallaxX, y: titleParallaxY }}
           >
             <h2
-              className="m-0 text-[116.72px] font-semibold uppercase leading-[0.963] tracking-tight text-[#007DE4]"
+              className={
+                lang === 'KG'
+                  ? 'm-0 whitespace-nowrap text-[91px] font-semibold uppercase leading-[0.963] tracking-tight text-[#007DE4]'
+                  : 'm-0 text-[116.72px] font-semibold uppercase leading-[0.963] tracking-tight text-[#007DE4]'
+              }
               style={{
                 fontFamily: "'Inter Tight', 'Guidy', system-ui, sans-serif",
               }}
             >
-              без лишних
+              {t.headingRight[0]}
               <br />
-              забот?
+              {t.headingRight[1]}
             </h2>
           </motion.div>
         </motion.div>
