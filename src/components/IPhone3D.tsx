@@ -286,13 +286,13 @@ function IPhoneModel({ scrollYProgress, mobileMode = false }: IPhoneModelProps) 
     if (scrollYProgress && mobileMode) {
       const p = scrollYProgress.get();
 
-      // Entrance rise [0.00..0.12]
-      const enterT = Math.min(1, Math.max(0, p / 0.12));
+      // Entrance rise [0.00..0.10] into dead-center
+      const enterT = Math.min(1, Math.max(0, p / 0.1));
       const enterEased = 1 - Math.pow(1 - enterT, 3);
-      const enterOffsetY = -(1 - enterEased) * 1.1;
+      const enterOffsetY = -(1 - enterEased) * 0.9;
 
-      // Rotate smoothly from back (0) to front screen (Math.PI - 0.32) during [0.06..0.28]
-      const norm = Math.min(1, Math.max(0, (p - 0.06) / 0.22));
+      // Rotate smoothly from back (0) to front screen (Math.PI - 0.32) during [0.04..0.24]
+      const norm = Math.min(1, Math.max(0, (p - 0.04) / 0.2));
       const eased = 1 - Math.pow(1 - norm, 3);
       const targetRotY = eased * (Math.PI - 0.32);
       groupRef.current.rotation.y = THREE.MathUtils.lerp(
@@ -301,16 +301,16 @@ function IPhoneModel({ scrollYProgress, mobileMode = false }: IPhoneModelProps) 
         0.16
       );
 
-      // Lift phone gently upward [0.32..0.42] so bottom ribbons sit cleanly underneath
-      const liftT = Math.min(1, Math.max(0, (p - 0.32) / 0.1));
+      // Lift phone gently upward [0.30..0.40] so bottom ribbons sit cleanly underneath
+      const liftT = Math.min(1, Math.max(0, (p - 0.3) / 0.1));
       const liftEased =
         liftT < 0.5
           ? 4 * liftT * liftT * liftT
           : 1 - Math.pow(-2 * liftT + 2, 3) / 2;
 
       const bobY = Math.sin(t * 1.2) * (0.055 - liftEased * 0.02);
-      const targetScale = 1.08 - liftEased * 0.06;
-      const targetY = enterOffsetY + liftEased * 0.58 + bobY;
+      const targetScale = 0.88 - liftEased * 0.04;
+      const targetY = enterOffsetY + liftEased * 0.62 + bobY;
 
       groupRef.current.scale.setScalar(
         THREE.MathUtils.lerp(groupRef.current.scale.x, targetScale, 0.12)
@@ -327,7 +327,7 @@ function IPhoneModel({ scrollYProgress, mobileMode = false }: IPhoneModelProps) 
       );
 
       // Crossfade the 4 app screens synced to the 3 bottom ribbons
-      const qrNorm = Math.min(1, Math.max(0, (p - 0.36) / 0.08));
+      const qrNorm = Math.min(1, Math.max(0, (p - 0.34) / 0.08));
       const qrEased = 1 - Math.pow(1 - qrNorm, 3);
       screenMat.uniforms.uSlide.value = THREE.MathUtils.lerp(
         screenMat.uniforms.uSlide.value,
@@ -335,7 +335,7 @@ function IPhoneModel({ scrollYProgress, mobileMode = false }: IPhoneModelProps) 
         0.14
       );
 
-      const refundNorm = Math.min(1, Math.max(0, (p - 0.56) / 0.08));
+      const refundNorm = Math.min(1, Math.max(0, (p - 0.54) / 0.08));
       const refundEased = 1 - Math.pow(1 - refundNorm, 3);
       screenMat.uniforms.uSlide2.value = THREE.MathUtils.lerp(
         screenMat.uniforms.uSlide2.value,
@@ -343,7 +343,7 @@ function IPhoneModel({ scrollYProgress, mobileMode = false }: IPhoneModelProps) 
         0.14
       );
 
-      const bookingNorm = Math.min(1, Math.max(0, (p - 0.76) / 0.08));
+      const bookingNorm = Math.min(1, Math.max(0, (p - 0.74) / 0.08));
       const bookingEased = 1 - Math.pow(1 - bookingNorm, 3);
       screenMat.uniforms.uSlide3.value = THREE.MathUtils.lerp(
         screenMat.uniforms.uSlide3.value,
@@ -351,9 +351,9 @@ function IPhoneModel({ scrollYProgress, mobileMode = false }: IPhoneModelProps) 
         0.14
       );
 
-      // Draw graffiti & 2-frame boiling blue comic side lines [0.02..0.18], fade out [0.34..0.42] as Ribbon 1 enters
-      const drawIn = Math.min(1, Math.max(0, (p - 0.02) / 0.16));
-      const hideOut = 1 - Math.min(1, Math.max(0, (p - 0.34) / 0.08));
+      // Draw graffiti & 2-frame boiling blue comic side lines [0.00..0.14], fade out [0.32..0.40] as Ribbon 1 enters
+      const drawIn = Math.min(1, Math.max(0, p / 0.14));
+      const hideOut = 1 - Math.min(1, Math.max(0, (p - 0.32) / 0.08));
       const lineTarget = drawIn * hideOut;
 
       graffitiMat.uniforms.uProgress.value = THREE.MathUtils.lerp(
@@ -543,10 +543,13 @@ function IPhoneModel({ scrollYProgress, mobileMode = false }: IPhoneModelProps) 
       const g = stickerRefs.current[idx];
       if (!g) return;
 
-      const stStart = mobileMode ? 0.12 + idx * 0.025 : st.start;
-      const revealIn = Math.min(1, Math.max(0, (p - stStart) / 0.09));
+      const stStart = mobileMode ? 0.08 + idx * 0.025 : st.start;
+      const revealIn = Math.min(
+        1,
+        Math.max(0, (p - stStart) / (mobileMode ? 0.08 : 0.09))
+      );
       const fadeOutInBlock3 = mobileMode
-        ? 1 - Math.min(1, Math.max(0, (p - 0.34) / 0.08))
+        ? 1 - Math.min(1, Math.max(0, (p - 0.32) / 0.08))
         : 1 - Math.min(1, Math.max(0, (p - st.fadeOutStart) / 0.06));
       const reveal = revealIn * fadeOutInBlock3;
       const easedReveal = 1 - Math.pow(1 - reveal, 3);
@@ -747,21 +750,19 @@ export function IPhone3D({
   const [canvasActive, setCanvasActive] = useState(true);
 
   useEffect(() => {
-    if (!scrollYProgress) return;
+    if (!scrollYProgress || mobileMode) return;
     // Allow 550ms initial shader/texture warmup on mount, then sleep whenever phone is off-screen
     let warmed = false;
-    const minActive = mobileMode ? 0.002 : 0.11;
-    const maxActive = mobileMode ? 0.998 : 0.985;
     const warmId = window.setTimeout(() => {
       warmed = true;
       const v = scrollYProgress.get();
-      const shouldRun = v > minActive && v < maxActive;
+      const shouldRun = v > 0.11 && v < 0.985;
       setCanvasActive((prev) => (prev === shouldRun ? prev : shouldRun));
     }, 550);
 
     const unsub = scrollYProgress.on('change', (v) => {
       if (!warmed) return;
-      const shouldRun = v > minActive && v < maxActive;
+      const shouldRun = v > 0.11 && v < 0.985;
       setCanvasActive((prev) => (prev === shouldRun ? prev : shouldRun));
     });
 
@@ -778,9 +779,9 @@ export function IPhone3D({
       }
     >
       <Canvas
-        frameloop={canvasActive ? 'always' : 'never'}
+        frameloop={mobileMode || canvasActive ? 'always' : 'never'}
         camera={{
-          position: [0, 0, mobileMode ? 6.2 : 6.6],
+          position: [0, 0, mobileMode ? 9.2 : 6.6],
           fov: mobileMode ? 43 : 42,
         }}
         dpr={1}
