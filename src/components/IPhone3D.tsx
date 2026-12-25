@@ -350,10 +350,9 @@ function IPhoneModel({ scrollYProgress, mobileMode = false }: IPhoneModelProps) 
         0.14
       );
 
-      // Draw graffiti & 2-frame boiling blue comic side lines [0.00..0.14], fade out [0.32..0.40] as Ribbon 1 enters
+      // Draw graffiti & 2-frame boiling blue comic side lines [0.00..0.14], keep side lines visible on mobile
       const drawIn = Math.min(1, Math.max(0, p / 0.14));
-      const hideOut = 1 - Math.min(1, Math.max(0, (p - 0.32) / 0.08));
-      const lineTarget = drawIn * hideOut;
+      const lineTarget = drawIn;
 
       graffitiMat.uniforms.uProgress.value = THREE.MathUtils.lerp(
         graffitiMat.uniforms.uProgress.value,

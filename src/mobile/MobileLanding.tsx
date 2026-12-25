@@ -19,20 +19,801 @@ interface MobileLandingProps {
   onNavigateId: (sectionId: string) => void;
 }
 
-const PROBLEM_PHOTOS = [
-  '/images/block-4/card-1-photo.webp',
-  '/images/block-4/card-2-photo.webp',
-  '/images/block-4/card-3-photo.webp',
-  '/images/block-4/card-4-photo.webp',
+const MOBILE_PROBLEM_CARDS = [
+  {
+    videoSrc: '/video/card-1.webm',
+    photoSrc: '/images/block-4/card-1-photo.webp',
+    viewBox: '0 0 449.49 892.587',
+    outlineD:
+      'M447.99 270.261V46.261L38.5407 1.67222V93.761L20.99 159.261V806.261L447.99 890.761V715.761L421.061 633.761V370.761L447.99 270.261Z',
+    inStart: 0.16,
+    inEnd: 0.23,
+    outStart: 0.34,
+    outEnd: 0.38,
+    rotateClass: 'rotate-[1.2deg]',
+  },
+  {
+    videoSrc: '/video/card-2.webm',
+    photoSrc: '/images/block-4/card-2-photo.webp',
+    viewBox: '0 0 452 936.007',
+    outlineD:
+      'M27.2231 296.648L1.5 392.648V609.148L27.2231 705.148V924.148H422.365V723.148L450.5 618.148V1.64843L27.2231 41.6484V296.648Z',
+    inStart: 0.36,
+    inEnd: 0.43,
+    outStart: 0.54,
+    outEnd: 0.58,
+    rotateClass: '-rotate-[1.2deg]',
+  },
+  {
+    videoSrc: '/video/card-3.webm',
+    photoSrc: '/images/block-4/card-3-photo.webp',
+    viewBox: '0 0 458.5 872.092',
+    outlineD:
+      'M457 1.59225L30 27.0923V196.092V596.229L1.5 702.592V870.592H114.5H415.736L436.77 792.092V425.092L457 349.592V1.59225Z',
+    inStart: 0.56,
+    inEnd: 0.63,
+    outStart: 0.74,
+    outEnd: 0.78,
+    rotateClass: 'rotate-[1.2deg]',
+  },
+  {
+    videoSrc: '/video/card-4.webm',
+    photoSrc: '/images/block-4/card-4-photo.webp',
+    viewBox: '0 0 445.129 892.21',
+    outlineD:
+      'M16.3712 890.576L443.371 842.576L427.16 751.576V387.076L443.371 326.576V1.57563L16.6391 22.5756V412.076L1.5 468.576V835.076L16.3712 890.576Z',
+    inStart: 0.76,
+    inEnd: 0.83,
+    outStart: 0.94,
+    outEnd: 0.99,
+    rotateClass: '-rotate-[1.2deg]',
+  },
 ] as const;
 
-const STEP_IMAGES = [
-  '/images/block-5/step-1.webp',
-  '/images/block-5/step-2.webp',
-  '/images/block-5/step-3-new.webp',
-  '/images/block-5/step-3.webp',
-  '/images/block-5/step-4.webp',
+function easeInOutCubicMobile(t: number) {
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+}
+
+function MobileProblemCard({
+  card,
+  title,
+  body,
+  scrollYProgress,
+  parallaxX,
+  parallaxY,
+}: {
+  card: (typeof MOBILE_PROBLEM_CARDS)[number];
+  title: string;
+  body: string;
+  scrollYProgress: MotionValue<number>;
+  parallaxX: MotionValue<number>;
+  parallaxY: MotionValue<number>;
+}) {
+  const clipId = 'mob-prob-' + useId().replace(/:/g, '');
+  const markerMaskId = 'mob-prob-mask-' + useId().replace(/:/g, '');
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [, , vbW, vbH] = card.viewBox.split(' ').map(Number);
+
+  // Diagonal back-and-forth comic marker stroke path matching desktop Block4Frame106122
+  const cardMarkerPath = [
+    `M ${(-vbW * 0.1).toFixed(1)} ${(vbH * 0.08).toFixed(1)}`,
+    `L ${(vbW * 0.45).toFixed(1)} ${(-vbH * 0.06).toFixed(1)}`,
+    `L ${(-vbW * 0.1).toFixed(1)} ${(vbH * 0.34).toFixed(1)}`,
+    `L ${(vbW * 1.1).toFixed(1)} ${(vbH * 0.04).toFixed(1)}`,
+    `L ${(-vbW * 0.1).toFixed(1)} ${(vbH * 0.62).toFixed(1)}`,
+    `L ${(vbW * 1.1).toFixed(1)} ${(vbH * 0.34).toFixed(1)}`,
+    `L ${(-vbW * 0.1).toFixed(1)} ${(vbH * 0.92).toFixed(1)}`,
+    `L ${(vbW * 1.1).toFixed(1)} ${(vbH * 0.66).toFixed(1)}`,
+    `L ${(vbW * 0.25).toFixed(1)} ${(vbH * 1.08).toFixed(1)}`,
+    `L ${(vbW * 1.1).toFixed(1)} ${(vbH * 0.94).toFixed(1)}`,
+  ].join(' ');
+  const cardMarkerStroke = Math.max(vbW * 0.58, vbH * 0.26);
+
+  const activeAmt = useTransform(scrollYProgress, (v) => {
+    const enter = Math.min(
+      1,
+      Math.max(0, (v - card.inStart) / (card.inEnd - card.inStart))
+    );
+    const exit =
+      v <= card.outStart
+        ? 1
+        : Math.max(0, 1 - (v - card.outStart) / (card.outEnd - card.outStart));
+    return easeInOutCubicMobile(enter) * easeInOutCubicMobile(exit);
+  });
+
+  useEffect(() => {
+    const unsub = activeAmt.on('change', (a) => {
+      const v = videoRef.current;
+      if (!v) return;
+      if (a > 0.05) {
+        if (v.paused) {
+          v.muted = true;
+          v.play().catch(() => {});
+        }
+      } else if (!v.paused) {
+        v.pause();
+      }
+    });
+    return unsub;
+  }, [activeAmt]);
+
+  const visibility = useTransform(activeAmt, (a) =>
+    a <= 0.005 ? 'hidden' : 'visible'
+  );
+  const y = useTransform(activeAmt, (a) => (1 - a) * 20);
+  // Stage 1: blue comic outline draws first on enter, erases last on exit
+  const outlineLength = useTransform(activeAmt, (a) =>
+    Math.min(1, Math.max(0, a / 0.42))
+  );
+  // Stage 2: diagonal marker stroke paints video in on enter, erases first on exit
+  const markerLength = useTransform(activeAmt, (a) =>
+    Math.min(1, Math.max(0, (a - 0.18) / 0.82))
+  );
+  const fullFillOpacity = useTransform(markerLength, (m) =>
+    Math.min(1, Math.max(0, (m - 0.9) / 0.1))
+  );
+  const textClip = useTransform(activeAmt, (a) => {
+    const t = Math.min(1, Math.max(0, (a - 0.25) / 0.7));
+    if (t >= 0.999) return 'none';
+    const p = t * 118;
+    const top = Math.min(100, p);
+    const bot = Math.max(0, Math.min(100, p - 18));
+    return `polygon(0% 0%, ${top.toFixed(1)}% 0%, ${bot.toFixed(1)}% 100%, 0% 100%)`;
+  });
+
+  return (
+    <motion.div
+      style={{ visibility, y, x: parallaxX }}
+      className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-5 px-4 pt-16 pb-8"
+    >
+      <motion.div
+        style={{ y: parallaxY }}
+        className={`relative h-[52svh] max-h-[480px] w-auto max-w-[78vw] ${card.rotateClass}`}
+      >
+        <svg
+          viewBox={card.viewBox}
+          preserveAspectRatio="xMidYMid meet"
+          className="block h-full w-auto overflow-visible"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <defs>
+            <clipPath id={clipId}>
+              <path d={card.outlineD} />
+            </clipPath>
+            <mask id={markerMaskId}>
+              <rect width={vbW} height={vbH} fill="black" />
+              <motion.path
+                d={cardMarkerPath}
+                fill="none"
+                stroke="white"
+                strokeWidth={cardMarkerStroke}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                style={{ pathLength: markerLength }}
+              />
+              <motion.rect
+                width={vbW}
+                height={vbH}
+                fill="white"
+                style={{ opacity: fullFillOpacity }}
+              />
+            </mask>
+          </defs>
+
+          <g clipPath={`url(#${clipId})`}>
+            <foreignObject
+              x="0"
+              y="0"
+              width={vbW}
+              height={vbH}
+              mask={`url(#${markerMaskId})`}
+            >
+              <video
+                ref={videoRef}
+                src={card.videoSrc}
+                poster={card.photoSrc}
+                muted
+                loop
+                playsInline
+                preload="metadata"
+                aria-label={title}
+                className="block size-full max-w-none object-cover"
+              />
+            </foreignObject>
+          </g>
+
+          <motion.path
+            d={card.outlineD}
+            fill="none"
+            stroke="#007DE4"
+            strokeWidth="6"
+            strokeLinejoin="round"
+            style={{ pathLength: outlineLength }}
+          />
+        </svg>
+      </motion.div>
+
+      <motion.div
+        style={{ clipPath: textClip }}
+        className="w-full max-w-[360px] text-center"
+      >
+        <h3 className="text-[24px] font-bold uppercase leading-[1.08] text-[#007DE4] sm:text-[28px]">
+          {title}
+        </h3>
+        <p className="mt-2 text-[16px] uppercase leading-[1.22] text-[#434343] sm:text-[18px]">
+          {body}
+        </p>
+      </motion.div>
+    </motion.div>
+  );
+}
+
+function MobileProblemsSection({
+  lang,
+  gyroX,
+  gyroY,
+}: {
+  lang: Lang;
+  gyroX: MotionValue<number>;
+  gyroY: MotionValue<number>;
+}) {
+  const t = TRANSLATIONS[lang];
+  const sectionRef = useRef<HTMLElement>(null);
+  const { scrollYProgress } = useScroll({
+    target: sectionRef,
+    offset: ['start start', 'end end'],
+  });
+
+  const backX = useTransform(gyroX, [-1, 1], [10, -10]);
+  const backY = useTransform(gyroY, [-1, 1], [6, -6]);
+  const midX = useTransform(gyroX, [-1, 1], [-10, 10]);
+  const midY = useTransform(gyroY, [-1, 1], [-6, 6]);
+
+  const title1Opacity = useTransform(scrollYProgress, (v) => {
+    const enter = Math.min(1, Math.max(0, v / 0.035));
+    const exit = v <= 0.13 ? 1 : Math.max(0, 1 - (v - 0.13) / 0.04);
+    return enter * exit;
+  });
+  const title1Scale = useTransform(scrollYProgress, (v) => {
+    const tt = Math.min(1, Math.max(0, v / 0.085));
+    const eased = 1 - Math.pow(1 - tt, 3);
+    return 0.04 + eased * 0.96;
+  });
+
+  const title2Opacity = useTransform(scrollYProgress, (v) => {
+    const enter = Math.min(1, Math.max(0, (v - 0.025) / 0.035));
+    const exit = v <= 0.13 ? 1 : Math.max(0, 1 - (v - 0.13) / 0.04);
+    return enter * exit;
+  });
+  const title2Scale = useTransform(scrollYProgress, (v) => {
+    const tt = Math.min(1, Math.max(0, (v - 0.025) / 0.085));
+    const eased = 1 - Math.pow(1 - tt, 3);
+    return 0.04 + eased * 0.96;
+  });
+
+  const titleVisibility = useTransform(scrollYProgress, (v) =>
+    v >= 0.175 ? 'hidden' : 'visible'
+  );
+
+  return (
+    <section
+      ref={sectionRef}
+      id="problems"
+      className="relative h-[380vh] w-full scroll-mt-0"
+    >
+      <div className="sticky top-0 flex h-[100svh] w-full flex-col items-center justify-center overflow-hidden px-4 pb-8 pt-16">
+        {/* Intro language SVG titles — staggered right-vanishing-point zoom matching desktop */}
+        <motion.div
+          style={{
+            visibility: titleVisibility,
+            x: backX,
+            y: backY,
+          }}
+          className="pointer-events-none flex w-full max-w-[520px] flex-col items-center gap-2"
+        >
+          <motion.img
+            style={{
+              opacity: title1Opacity,
+              scale: title1Scale,
+              transformOrigin: '100% 100%',
+            }}
+            src={
+              lang === 'KG'
+                ? '/images/block-4/title-1-kg.svg'
+                : lang === 'EN'
+                  ? '/images/block-4/title-1-en.svg'
+                  : '/images/block-4/title-staryy-format.svg'
+            }
+            alt={
+              lang === 'KG'
+                ? 'Ижаранын эски'
+                : lang === 'EN'
+                  ? 'The old way'
+                  : 'Старый формат'
+            }
+            loading="lazy"
+            decoding="async"
+            className="h-auto w-[92%] max-w-[520px] object-contain"
+          />
+          <motion.img
+            style={{
+              opacity: title2Opacity,
+              scale: title2Scale,
+              transformOrigin: '100% 0%',
+            }}
+            src={
+              lang === 'KG'
+                ? '/images/block-4/title-2-kg.svg'
+                : lang === 'EN'
+                  ? '/images/block-4/title-2-en.svg'
+                  : '/images/block-4/title-prokata.svg'
+            }
+            alt={
+              lang === 'KG' ? 'форматы' : lang === 'EN' ? 'to rent' : 'проката'
+            }
+            loading="lazy"
+            decoding="async"
+            className="h-auto w-[92%] max-w-[520px] object-contain"
+          />
+        </motion.div>
+
+        {/* 4 sequential sticky comic video cards */}
+        {MOBILE_PROBLEM_CARDS.map((card, idx) => (
+          <MobileProblemCard
+            key={card.videoSrc}
+            card={card}
+            title={t.block4.cards[idx].title}
+            body={t.block4.cards[idx].body}
+            scrollYProgress={scrollYProgress}
+            parallaxX={midX}
+            parallaxY={midY}
+          />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+const BAR_MARKER_PATH_MOBILE =
+  'M -40 160 L 140 -60 L 20 540 L 340 -60 L 180 1060 L 540 -60 L 380 1060 L 740 -60 L 580 1060 L 940 -60 L 780 1060 L 1060 220 L 940 1060';
+
+const ILLUST_MARKER_PATH_MOBILE =
+  'M -40 120 L 220 -60 L -40 440 L 520 -60 L -40 780 L 840 -60 L 40 1060 L 1060 120 L 360 1060 L 1060 440 L 680 1060 L 1060 800 L 960 1060';
+
+const MOBILE_STEPS_META = [
+  {
+    barSrc: '/images/block-5/vector-68.svg',
+    illustSrc: '/images/block-5/step-1.webp',
+    topSrc: '/images/block-5/step-1-top.webp',
+    openStart: 0.12,
+    openEnd: 0.17,
+    closeStart: 0.24,
+    closeEnd: 0.29,
+    clipToBox: false,
+  },
+  {
+    barSrc: '/images/block-5/vector-69.svg',
+    illustSrc: '/images/block-5/step-2.webp',
+    topSrc: '/images/block-5/step-2-top.webp',
+    openStart: 0.27,
+    openEnd: 0.32,
+    closeStart: 0.4,
+    closeEnd: 0.45,
+    clipToBox: false,
+  },
+  {
+    barSrc: '/images/block-5/vector-70.svg',
+    illustSrc: '/images/block-5/step-3-new.webp',
+    topSrc: '/images/block-5/step-3-new-top.webp',
+    openStart: 0.43,
+    openEnd: 0.48,
+    closeStart: 0.56,
+    closeEnd: 0.61,
+    clipToBox: true,
+  },
+  {
+    barSrc: '/images/block-5/vector-71.svg',
+    illustSrc: '/images/block-5/step-3.webp',
+    topSrc: '/images/block-5/step-3-top.webp',
+    openStart: 0.59,
+    openEnd: 0.64,
+    closeStart: 0.72,
+    closeEnd: 0.77,
+    clipToBox: false,
+  },
+  {
+    barSrc: '/images/block-5/vector-70.svg',
+    illustSrc: '/images/block-5/step-4.webp',
+    topSrc: '/images/block-5/step-4-top.webp',
+    openStart: 0.75,
+    openEnd: 0.8,
+    closeStart: 1.1,
+    closeEnd: 1.2,
+    clipToBox: false,
+  },
 ] as const;
+
+const MOBILE_RIGHT_BOX_CLIP_D =
+  'M0.559825 64.5613H161.06L713.56 0.561262V695.061L0.559825 753.561L34.5598 427.561L0.559825 296.561V64.5613Z';
+const MOBILE_RIGHT_BOX_CSS_CLIP =
+  'polygon(0.08% 8.56%, 22.56% 8.56%, 99.93% 0.07%, 99.93% 92.17%, 0.08% 99.93%, 4.84% 56.7%, 0.08% 39.33%)';
+
+function MobileDrawnBlueBar({
+  meta,
+  scrollYProgress,
+}: {
+  meta: (typeof MOBILE_STEPS_META)[number];
+  scrollYProgress: MotionValue<number>;
+}) {
+  const maskId = 'mob-bar-' + useId().replace(/:/g, '');
+  const cover = useTransform(scrollYProgress, (v) => {
+    if (v <= meta.openStart) return 1;
+    if (v < meta.openEnd) {
+      const t = (v - meta.openStart) / (meta.openEnd - meta.openStart);
+      return 1 - easeInOutCubicMobile(t);
+    }
+    if (v <= meta.closeStart) return 0;
+    if (v < meta.closeEnd) {
+      const t = (v - meta.closeStart) / (meta.closeEnd - meta.closeStart);
+      return easeInOutCubicMobile(t);
+    }
+    return 1;
+  });
+
+  const getPhase = (c: number): 'hidden' | 'masked' | 'solid' =>
+    c <= 0.005 ? 'hidden' : c >= 0.995 ? 'solid' : 'masked';
+  const [phase, setPhase] = useState<'hidden' | 'masked' | 'solid'>(() =>
+    getPhase(cover.get())
+  );
+  useEffect(() => {
+    const sync = (c: number) => {
+      const next = getPhase(c);
+      setPhase((prev) => (prev === next ? prev : next));
+    };
+    sync(cover.get());
+    return cover.on('change', sync);
+  }, [cover]);
+
+  if (phase === 'hidden') return null;
+
+  return (
+    <div className="pointer-events-none absolute -inset-x-1 -inset-y-1 z-20">
+      {phase === 'solid' ? (
+        <img
+          src={meta.barSrc}
+          alt=""
+          decoding="async"
+          className="absolute inset-0 block size-full max-w-none"
+          style={{ objectFit: 'fill' }}
+        />
+      ) : (
+        <svg
+          viewBox="0 0 1000 1000"
+          preserveAspectRatio="none"
+          className="absolute inset-0 block size-full"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <defs>
+            <mask id={maskId}>
+              <rect width="1000" height="1000" fill="black" />
+              <motion.path
+                d={BAR_MARKER_PATH_MOBILE}
+                fill="none"
+                stroke="white"
+                strokeWidth="290"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                style={{ pathLength: cover }}
+              />
+            </mask>
+          </defs>
+          <image
+            href={meta.barSrc}
+            x="0"
+            y="0"
+            width="1000"
+            height="1000"
+            preserveAspectRatio="none"
+            mask={`url(#${maskId})`}
+          />
+        </svg>
+      )}
+    </div>
+  );
+}
+
+function MobileStepIllustration({
+  meta,
+  src,
+  alt,
+  scrollYProgress,
+  zClass = 'z-10',
+}: {
+  meta: (typeof MOBILE_STEPS_META)[number];
+  src: string;
+  alt: string;
+  scrollYProgress: MotionValue<number>;
+  zClass?: string;
+}) {
+  const maskId = 'mob-ill-' + useId().replace(/:/g, '');
+  const boxClipId = 'mob-box-' + useId().replace(/:/g, '');
+
+  const amt = useTransform(scrollYProgress, (v) => {
+    const enter = Math.min(
+      1,
+      Math.max(0, (v - meta.openStart) / (meta.openEnd - meta.openStart))
+    );
+    const exit =
+      v <= meta.closeStart
+        ? 1
+        : Math.max(
+            0,
+            1 - (v - meta.closeStart) / (meta.closeEnd - meta.closeStart)
+          );
+    return easeInOutCubicMobile(enter) * easeInOutCubicMobile(exit);
+  });
+
+  const getPhase = (a: number): 'hidden' | 'masked' | 'solid' =>
+    a <= 0.005 ? 'hidden' : a >= 0.995 ? 'solid' : 'masked';
+  const [phase, setPhase] = useState<'hidden' | 'masked' | 'solid'>(() =>
+    getPhase(amt.get())
+  );
+  useEffect(() => {
+    const sync = (a: number) => {
+      const next = getPhase(a);
+      setPhase((prev) => (prev === next ? prev : next));
+    };
+    sync(amt.get());
+    return amt.on('change', sync);
+  }, [amt]);
+
+  if (phase === 'hidden') return null;
+
+  return (
+    <div className={`pointer-events-none absolute inset-0 ${zClass}`}>
+      {phase === 'solid' ? (
+        <img
+          src={src}
+          alt={alt}
+          decoding="async"
+          className={`block size-full max-w-none ${
+            meta.clipToBox ? 'object-cover' : 'object-contain'
+          }`}
+          style={
+            meta.clipToBox
+              ? { clipPath: MOBILE_RIGHT_BOX_CSS_CLIP }
+              : undefined
+          }
+        />
+      ) : (
+        <svg
+          viewBox={meta.clipToBox ? '0 0 714.06 754.109' : '0 0 1000 1000'}
+          preserveAspectRatio={meta.clipToBox ? 'none' : 'xMidYMid meet'}
+          className="block size-full"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <defs>
+            {meta.clipToBox && (
+              <clipPath id={boxClipId}>
+                <path d={MOBILE_RIGHT_BOX_CLIP_D} />
+              </clipPath>
+            )}
+            <mask id={maskId}>
+              <rect
+                width={meta.clipToBox ? 714.06 : 1000}
+                height={meta.clipToBox ? 754.109 : 1000}
+                fill="black"
+              />
+              <motion.path
+                d={ILLUST_MARKER_PATH_MOBILE}
+                transform={
+                  meta.clipToBox ? 'scale(0.71406 0.754109)' : undefined
+                }
+                fill="none"
+                stroke="white"
+                strokeWidth="260"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                style={{ pathLength: amt }}
+              />
+            </mask>
+          </defs>
+          <g clipPath={meta.clipToBox ? `url(#${boxClipId})` : undefined}>
+            <image
+              href={src}
+              x="0"
+              y="0"
+              width={meta.clipToBox ? 714.06 : 1000}
+              height={meta.clipToBox ? 754.109 : 1000}
+              preserveAspectRatio={
+                meta.clipToBox ? 'xMidYMid slice' : 'xMidYMid meet'
+              }
+              mask={`url(#${maskId})`}
+            />
+          </g>
+        </svg>
+      )}
+    </div>
+  );
+}
+
+function MobileHowItWorksSection({
+  lang,
+  gyroX,
+  gyroY,
+}: {
+  lang: Lang;
+  gyroX: MotionValue<number>;
+  gyroY: MotionValue<number>;
+}) {
+  const t = TRANSLATIONS[lang];
+  const sectionRef = useRef<HTMLElement>(null);
+  const { scrollYProgress } = useScroll({
+    target: sectionRef,
+    offset: ['start start', 'end end'],
+  });
+
+  const flyProgress = useTransform(scrollYProgress, (v) => {
+    const enter = 1 - Math.pow(1 - Math.min(1, Math.max(0, v / 0.12)), 3);
+    const exit =
+      v <= 0.9 ? 1 : Math.pow(Math.max(0, 1 - (v - 0.9) / 0.1), 2);
+    return enter * exit;
+  });
+
+  const cardTransform = useTransform(
+    [flyProgress, gyroX, gyroY],
+    ([p, gx, gy]: number[]) => {
+      const rotX = (1 - p) * 36 + p * (-gy * 3);
+      const rotY = p * (gx * 3.5);
+      const ty = (1 - p) * 80;
+      const sc = 0.88 + p * 0.12;
+      return `translate3d(0px, ${ty.toFixed(1)}px, 0px) rotateX(${rotX.toFixed(2)}deg) rotateY(${rotY.toFixed(2)}deg) scale(${sc.toFixed(4)})`;
+    }
+  );
+  const cardOpacity = useTransform(flyProgress, (p) => Math.min(1, p * 2.2));
+  const zigzagOpacity = useTransform(scrollYProgress, (v) => {
+    if (v <= 0.13) return 1;
+    if (v >= 0.18) return 0;
+    return 1 - (v - 0.13) / 0.05;
+  });
+  const topLayerX = useTransform(gyroX, [-1, 1], [-12, 12]);
+  const topLayerY = useTransform(gyroY, [-1, 1], [-8, 8]);
+
+  return (
+    <section
+      ref={sectionRef}
+      id="how-it-works"
+      className="relative h-[340vh] w-full scroll-mt-0"
+    >
+      <div
+        className="sticky top-0 flex h-[100svh] w-full items-center justify-center overflow-hidden px-3 pb-5 pt-18"
+        style={{ perspective: '760px' }}
+      >
+        <motion.div
+          style={{
+            transform: cardTransform,
+            opacity: cardOpacity,
+            transformStyle: 'preserve-3d',
+            willChange: 'transform, opacity',
+          }}
+          className="relative flex h-full max-h-[780px] w-full max-w-[500px] flex-col justify-between px-4 py-5 sm:px-6 sm:py-6"
+        >
+          {/* Outer tilted white comic card with blue border — 2-frame boil */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0"
+          >
+            <img
+              alt=""
+              src="/images/block-5/vector-65.svg"
+              className="absolute inset-0 block size-full max-w-none"
+              style={{
+                objectFit: 'fill',
+                animation: 'frame-toggle-a 0.5s steps(1, end) infinite',
+              }}
+            />
+            <img
+              alt=""
+              src="/images/block-5/vector-65-frame2.svg"
+              className="absolute inset-0 block size-full max-w-none opacity-0"
+              style={{
+                objectFit: 'fill',
+                animation: 'frame-toggle-b 0.5s steps(1, end) infinite',
+              }}
+            />
+          </div>
+
+          {/* Top half: 5 steps with real hand-drawn blue marker bars */}
+          <div className="relative z-10 flex flex-col gap-2.5 pt-2 sm:gap-3">
+            {t.block5.steps.map((step, idx) => {
+              const meta = MOBILE_STEPS_META[idx];
+              const badgeSrc =
+                idx === 0
+                  ? '/images/block-5/vector-66.svg'
+                  : '/images/block-5/vector-67.svg';
+              return (
+                <div
+                  key={idx}
+                  className="relative flex min-h-[48px] items-center gap-2.5 px-1.5 py-1 sm:min-h-[54px] sm:gap-3"
+                >
+                  <div className="relative flex h-9 w-7.5 shrink-0 items-center justify-center sm:h-10 sm:w-8.5">
+                    <img
+                      src={badgeSrc}
+                      alt=""
+                      aria-hidden="true"
+                      className={`absolute inset-0 h-full w-full object-contain ${
+                        idx > 0 ? 'rotate-180' : ''
+                      }`}
+                    />
+                    <span className="relative z-10 text-[16px] font-bold leading-none text-white sm:text-[18px]">
+                      {idx + 1}
+                    </span>
+                  </div>
+                  <p className="relative flex-1 rotate-[0.37deg] text-[13.5px] leading-[1.2] text-[#434343] sm:text-[15.5px]">
+                    <span className="font-bold">{step.bold}</span>
+                    <span>{step.rest}</span>
+                  </p>
+
+                  {/* Real hand-drawn blue marker bar covering inactive steps */}
+                  <MobileDrawnBlueBar
+                    meta={meta}
+                    scrollYProgress={scrollYProgress}
+                  />
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Bottom half: tilted sketchy comic illustration box */}
+          <div className="relative z-10 mx-auto mt-2 aspect-[713/753] max-h-[44%] w-auto max-w-[92%]">
+            <img
+              alt=""
+              aria-hidden="true"
+              src="/images/block-5/vector-72.svg"
+              className="pointer-events-none absolute inset-0 block size-full max-w-none"
+              style={{ objectFit: 'fill' }}
+            />
+            <motion.img
+              alt=""
+              aria-hidden="true"
+              src="/images/block-5/vector-84.svg"
+              style={{ opacity: zigzagOpacity }}
+              className="pointer-events-none absolute inset-[8%] block size-[84%] max-w-none object-contain"
+            />
+
+            {MOBILE_STEPS_META.map((meta, idx) => (
+              <MobileStepIllustration
+                key={meta.illustSrc}
+                meta={meta}
+                src={meta.illustSrc}
+                alt={t.block5.steps[idx].alt}
+                scrollYProgress={scrollYProgress}
+                zClass="z-10"
+              />
+            ))}
+
+            {/* Elevated 3D popped-out parallax layer */}
+            <motion.div
+              className="pointer-events-none absolute inset-0 z-20"
+              style={{ x: topLayerX, y: topLayerY }}
+            >
+              {MOBILE_STEPS_META.map((meta, idx) => (
+                <MobileStepIllustration
+                  key={meta.topSrc}
+                  meta={meta}
+                  src={meta.topSrc}
+                  alt={t.block5.steps[idx].alt}
+                  scrollYProgress={scrollYProgress}
+                  zClass="z-20"
+                />
+              ))}
+            </motion.div>
+          </div>
+        </motion.div>
+      </div>
+    </section>
+  );
+}
 
 const EQUIPMENT_ICONS = [
   '/images/block-6/icon-1.svg',
@@ -299,7 +1080,7 @@ function MobileAdvantagesSection({
               body={t.block3.ribbon1Body}
               accentSrc="/images/block-3/accent-3.svg"
               accentClassName="pointer-events-none absolute -top-5 right-5 z-10 h-7 w-auto sm:-top-6 sm:h-8"
-              textWrapClassName="-rotate-[2.5deg]"
+              textWrapClassName="-rotate-[2.5deg] pt-4 sm:pt-5"
               textAlignClassName="text-center"
               scrollYProgress={scrollYProgress}
               start={0.32}
@@ -358,7 +1139,6 @@ export const MobileLanding = memo(function MobileLanding({
   onNavigateId: _onNavigateId,
 }: MobileLandingProps) {
   const t = TRANSLATIONS[lang];
-  const [activeStep, setActiveStep] = useState(0);
   const [activeFaq, setActiveFaq] = useState<number>(0);
 
   const { gyroX, gyroY } = useGyroParallax();
@@ -680,187 +1460,10 @@ export const MobileLanding = memo(function MobileLanding({
       <MobileAdvantagesSection lang={lang} gyroX={gyroX} gyroY={gyroY} />
 
       {/* 3. WHY RENTO */}
-      <section
-        id="problems"
-        className="relative scroll-mt-20 px-4 py-16 sm:py-20"
-      >
-        <div className="mx-auto max-w-[760px]">
-          {/* Language SVG Titles */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={REVEAL_VIEWPORT}
-            transition={{ duration: 0.65, ease: REVEAL_EASE }}
-            style={{ x: backX, y: backY }}
-            className="mb-8 flex flex-col items-start gap-2"
-          >
-            <img
-              src={
-                lang === 'KG'
-                  ? '/images/block-4/title-1-kg.svg'
-                  : lang === 'EN'
-                    ? '/images/block-4/title-1-en.svg'
-                    : '/images/block-4/title-staryy-format.svg'
-              }
-              alt={
-                lang === 'KG'
-                  ? 'Ижаранын эски'
-                  : lang === 'EN'
-                    ? 'The old way'
-                    : 'Старый формат'
-              }
-              loading="lazy"
-              decoding="async"
-              className="h-auto w-[92%] max-w-[520px] object-contain"
-            />
-            <img
-              src={
-                lang === 'KG'
-                  ? '/images/block-4/title-2-kg.svg'
-                  : lang === 'EN'
-                    ? '/images/block-4/title-2-en.svg'
-                    : '/images/block-4/title-prokata.svg'
-              }
-              alt={
-                lang === 'KG' ? 'форматы' : lang === 'EN' ? 'to rent' : 'проката'
-              }
-              loading="lazy"
-              decoding="async"
-              className="ml-auto h-auto w-[56%] max-w-[300px] object-contain"
-            />
-          </motion.div>
-
-          {/* 4 Sketchy Problem Cards */}
-          <motion.div
-            style={{ x: midX, y: midY }}
-            className="grid grid-cols-1 gap-5 sm:grid-cols-2"
-          >
-            {t.block4.cards.map((card, idx) => (
-              <motion.article
-                key={idx}
-                initial={{ opacity: 0, y: 24 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={REVEAL_VIEWPORT}
-                transition={{
-                  duration: 0.6,
-                  delay: idx * 0.06,
-                  ease: REVEAL_EASE,
-                }}
-                className={`overflow-hidden border-2 border-[#007DE4] bg-white shadow-[4px_4px_0_#007DE4] ${
-                  idx % 2 === 0 ? '-rotate-[0.8deg]' : 'rotate-[0.8deg]'
-                }`}
-              >
-                <div className="aspect-[16/10] w-full overflow-hidden border-b-2 border-[#007DE4] bg-slate-50">
-                  <img
-                    src={PROBLEM_PHOTOS[idx]}
-                    alt={card.title}
-                    loading="lazy"
-                    className="h-full w-full object-cover"
-                  />
-                </div>
-                <div className="p-4 sm:p-5">
-                  <h3 className="text-[20px] font-bold uppercase leading-[1.12] text-[#007DE4]">
-                    {card.title}
-                  </h3>
-                  <p className="mt-2 text-[15px] uppercase leading-[1.25] text-[#434343]">
-                    {card.body}
-                  </p>
-                </div>
-              </motion.article>
-            ))}
-          </motion.div>
-        </div>
-      </section>
+      <MobileProblemsSection lang={lang} gyroX={gyroX} gyroY={gyroY} />
 
       {/* 4. HOW IT WORKS */}
-      <section
-        id="how-it-works"
-        className="relative scroll-mt-20 px-4 py-16 sm:py-20"
-      >
-        <div className="mx-auto max-w-[760px]">
-          <motion.h2
-            initial={{ opacity: 0, y: 18 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={REVEAL_VIEWPORT}
-            transition={{ duration: 0.6, ease: REVEAL_EASE }}
-            style={{ x: backX }}
-            className="mb-6 text-[32px] font-bold uppercase leading-[1.05] text-[#434343] sm:text-[40px]"
-          >
-            {t.header.nav['how-it-works']}
-          </motion.h2>
-
-          <motion.div
-            style={{ x: midX, y: midY }}
-            className="border-2 border-[#007DE4] bg-white p-4 shadow-[4px_4px_0_#007DE4] sm:p-6"
-          >
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-[1.1fr_0.9fr] sm:items-start">
-              {/* Interactive 5-step list */}
-              <div className="flex flex-col gap-2.5">
-                {t.block5.steps.map((step, idx) => {
-                  const isActive = idx === activeStep;
-                  const badgeSrc =
-                    idx === 0
-                      ? '/images/block-5/vector-66.svg'
-                      : '/images/block-5/vector-67.svg';
-                  return (
-                    <button
-                      key={idx}
-                      type="button"
-                      onClick={() => setActiveStep(idx)}
-                      className={`flex w-full cursor-pointer items-start gap-3 rounded-xl border-2 px-3 py-3 text-left transition-all duration-200 ${
-                        isActive
-                          ? 'border-[#007DE4] bg-[#007DE4]/10 shadow-[2px_2px_0_#007DE4]'
-                          : 'border-transparent bg-slate-50/80 hover:border-[#007DE4]/35'
-                      }`}
-                    >
-                      <span className="relative mt-0.5 flex h-10 w-8 shrink-0 items-center justify-center">
-                        <img
-                          src={badgeSrc}
-                          alt=""
-                          aria-hidden="true"
-                          className={`absolute inset-0 h-full w-full object-contain ${
-                            idx > 0 ? 'rotate-180' : ''
-                          }`}
-                        />
-                        <span className="relative z-10 text-[16px] font-bold leading-none text-white">
-                          {idx + 1}
-                        </span>
-                      </span>
-                      <span className="text-[15px] leading-[1.32] text-[#434343] sm:text-[16px]">
-                        <span className="font-bold text-slate-900">
-                          {step.bold}
-                        </span>
-                        <span>{step.rest}</span>
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Preview box */}
-              <motion.div
-                style={{ x: frontX, y: frontY }}
-                className="relative aspect-[4/4.2] w-full overflow-hidden border-2 border-[#007DE4] bg-white"
-              >
-                <AnimatePresence mode="wait">
-                  <motion.img
-                    key={activeStep}
-                    src={STEP_IMAGES[activeStep]}
-                    alt={t.block5.steps[activeStep].alt}
-                    loading="lazy"
-                    decoding="async"
-                    initial={{ opacity: 0, scale: 0.96 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 1.02 }}
-                    transition={{ duration: 0.28, ease: REVEAL_EASE }}
-                    className="h-full w-full object-contain p-2"
-                  />
-                </AnimatePresence>
-              </motion.div>
-            </div>
-          </motion.div>
-        </div>
-      </section>
+      <MobileHowItWorksSection lang={lang} gyroX={gyroX} gyroY={gyroY} />
 
       {/* 5. CATALOG & TIERS */}
       <section
