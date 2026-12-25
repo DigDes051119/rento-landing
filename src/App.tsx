@@ -20,7 +20,25 @@ import {
 } from './components/LiquidGlassHeader';
 import { RealisticSnowfall } from './components/RealisticSnowfall';
 import { SiteFooter } from './components/SiteFooter';
+import { MobileHeader } from './mobile/MobileHeader';
+import { MobileLanding } from './mobile/MobileLanding';
 import { TRANSLATIONS } from './i18n/translations';
+
+function useIsMobile() {
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 1024 : false
+  );
+
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 1023px)');
+    const onChange = (e: MediaQueryListEvent) => setIsMobile(e.matches);
+    setIsMobile(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  return isMobile;
+}
 
 const loadIPhone3D = () => import('./components/IPhone3D');
 const IPhone3D = lazy(() =>
@@ -28,6 +46,7 @@ const IPhone3D = lazy(() =>
 );
 
 export default function App() {
+  const isMobile = useIsMobile();
   const { scrollYProgress } = useScroll();
   // Map Blocks 1-3 to [0..0.422] (~971vh), Block 4 to [0.395..0.685] (~667vh), Block 5 to [0.678..0.835] (~361vh), Block 6 to [0.837..0.903] (~152vh), Block 7 (FAQ) to [0.901..0.962] (~140vh), Block 8 (CTA) to [0.961..1.0] (~90vh, 1 scroll to footer)
   const b123Progress = useTransform(scrollYProgress, (v) =>
@@ -62,6 +81,15 @@ export default function App() {
 
   const handleToggleSnow = useCallback(() => {
     setSnowEnabled((prev) => !prev);
+  }, []);
+
+  const handleNavigateSectionId = useCallback((sectionId: string) => {
+    const el = document.getElementById(sectionId);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else if (sectionId === 'home') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   }, []);
 
   const handleNavigateSection = useCallback(
@@ -107,6 +135,11 @@ export default function App() {
   useEffect(() => {
     // Dock loader logo directly into header pill after drawing completes
     const dockTimer = window.setTimeout(() => setLogoDocked(true), 3400);
+    if (isMobile) {
+      return () => {
+        window.clearTimeout(dockTimer);
+      };
+    }
     // Start downloading 3D chunk + preloading model/textures early during the lightweight SVG loader
     const prefetchTimer = window.setTimeout(() => {
       loadIPhone3D();
@@ -186,7 +219,7 @@ export default function App() {
       stageTimers.forEach((id) => window.clearTimeout(id));
       unsub();
     };
-  }, [scrollYProgress]);
+  }, [scrollYProgress, isMobile]);
 
   const phoneOpacity = useTransform(b123Progress, (v) => {
     if (v <= 0.14 || v >= 0.98) return 0;
@@ -201,6 +234,49 @@ export default function App() {
   const phonePointerEvents = useTransform(b123Progress, (v) =>
     v > 0.2 && v < 0.935 ? 'auto' : 'none'
   );
+
+  if (isMobile) {
+    return (
+      <div className="relative min-h-screen w-full overflow-x-clip bg-white text-slate-900">
+        <LogoDrawLoader docked={logoDocked} />
+        <RealisticSnowfall enabled={snowEnabled} />
+        <MobileHeader
+          logoDocked={logoDocked}
+          onNavigateId={handleNavigateSectionId}
+          snowEnabled={snowEnabled}
+          onToggleSnow={handleToggleSnow}
+          lang={lang}
+          onLangChange={setLang}
+        />
+        <main data-glass-ignore="" className="relative bg-white text-slate-900">
+          {/* Persistent alternating plastic textures across all screens & footer */}
+          <div
+            className="pointer-events-none fixed inset-0 z-[35] h-full w-full opacity-40"
+            style={{ contain: 'strict' }}
+          >
+            <img
+              alt=""
+              className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+              style={{ animation: 'frame-toggle-a 1s steps(1, end) infinite' }}
+              src="/images/hero-4-2/plastic-texture.webp"
+            />
+            <img
+              alt=""
+              className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-0"
+              style={{ animation: 'frame-toggle-b 1s steps(1, end) infinite' }}
+              src="/images/hero-4-2/plastic-texture-2.webp"
+            />
+          </div>
+          <MobileLanding lang={lang} onNavigateId={handleNavigateSectionId} />
+          <SiteFooter
+            onNavigate={handleNavigateSection}
+            onNavigateId={handleNavigateSectionId}
+            lang={lang}
+          />
+        </main>
+      </div>
+    );
+  }
 
   return (
     <SmoothScroll>

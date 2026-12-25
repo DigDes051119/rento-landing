@@ -6,31 +6,40 @@ import { TRANSLATIONS } from '../i18n/translations';
 
 interface SiteFooterProps {
   onNavigate: (entryProgress: number, settleProgress: number) => void;
+  onNavigateId?: (sectionId: string) => void;
   lang?: LangValue;
 }
 
 export const SiteFooter = memo(function SiteFooter({
   onNavigate,
+  onNavigateId,
   lang = 'RU',
 }: SiteFooterProps) {
   const t = TRANSLATIONS[lang].footer;
   const navT = TRANSLATIONS[lang].header.nav;
+  const handleNav = (id: string, entry: number, settle: number) => {
+    if (onNavigateId) {
+      onNavigateId(id);
+    } else {
+      onNavigate(entry, settle);
+    }
+  };
   return (
     <footer
       className="relative z-[45] overflow-hidden bg-transparent pb-8 pt-6"
       style={{ fontFamily: "'Inter Tight', system-ui, sans-serif" }}
     >
-      <div className="mx-auto max-w-[1920px] px-5 sm:px-8">
+      <div className="mx-auto max-w-[1920px] px-3 sm:px-8">
         {/* Outer frosted glass frame matching LiquidGlassHeader */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.15 }}
           transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
-          className="rounded-[64px] border border-white/65 bg-white/65 p-2 shadow-[0_10px_32px_rgba(0,125,228,0.08)] backdrop-blur-md"
+          className="rounded-[36px] border border-white/65 bg-white/65 p-1.5 shadow-[0_10px_32px_rgba(0,125,228,0.08)] backdrop-blur-md sm:rounded-[64px] sm:p-2"
         >
           {/* Inner liquid-glass body (pure GPU-composited specular rim & bevel, zero oversized WebGL framebuffer) */}
-          <div className="relative rounded-[56px] border border-white/90 bg-white/95 px-8 py-9 brightness-105 shadow-[inset_0_1.5px_1px_rgba(255,255,255,0.98),inset_0_-2px_8px_rgba(0,125,228,0.06),0_4px_14px_rgba(15,23,42,0.04)] sm:px-14 sm:py-11">
+          <div className="relative rounded-[28px] border border-white/90 bg-white/95 px-5 py-7 brightness-105 shadow-[inset_0_1.5px_1px_rgba(255,255,255,0.98),inset_0_-2px_8px_rgba(0,125,228,0.06),0_4px_14px_rgba(15,23,42,0.04)] sm:rounded-[56px] sm:px-14 sm:py-11">
             <div className="relative z-20">
               {/* Main footer content inside the glass pill */}
               <div className="flex flex-col justify-between gap-8 border-b border-slate-200/70 pb-7 lg:flex-row lg:items-center">
@@ -40,7 +49,7 @@ export const SiteFooter = memo(function SiteFooter({
                     href="#top"
                     onClick={(e) => {
                       e.preventDefault();
-                      onNavigate(0, 0);
+                      handleNav('home', 0, 0);
                     }}
                     className="inline-flex items-center gap-3"
                   >
@@ -66,7 +75,7 @@ export const SiteFooter = memo(function SiteFooter({
                       href="#book"
                       onClick={(e) => {
                         e.preventDefault();
-                        onNavigate(0.97, 0.97);
+                        handleNav('book', 0.97, 0.97);
                       }}
                       className="inline-flex h-11 items-center justify-center rounded-full bg-[#007DE4] px-6 text-[16px] font-semibold text-white transition hover:brightness-110"
                     >
@@ -113,7 +122,8 @@ export const SiteFooter = memo(function SiteFooter({
                           <button
                             type="button"
                             onClick={() =>
-                              onNavigate(
+                              handleNav(
+                                item.value,
                                 item.entryProgress,
                                 item.settleProgress
                               )
