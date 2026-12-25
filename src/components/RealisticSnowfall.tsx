@@ -183,9 +183,36 @@ function SnowCanvas() {
     };
 
     // Single combined simulation of all 3 depth planes (distant, mid, foreground bokeh)
-    addLayer(65, [8, 15], [0.45, 1.2], [-0.35, 0.9], [-0.3, 0.3], [0, 1], [0.72, 0.92]);
-    addLayer(45, [16, 28], [0.8, 1.9], [-0.55, 1.4], [-0.45, 0.45], [0, 1], [0.84, 1]);
-    addLayer(18, [28, 44], [1.2, 2.5], [-0.7, 1.8], [-0.25, 0.25], [2], [0.82, 0.98]);
+    const isMobile = width < 1024;
+    const sizeScale = isMobile ? 0.55 : 1;
+    addLayer(
+      isMobile ? 45 : 65,
+      [8 * sizeScale, 15 * sizeScale],
+      [0.45, 1.2],
+      [-0.35, 0.9],
+      [-0.3, 0.3],
+      [0, 1],
+      [0.72, 0.92]
+    );
+    addLayer(
+      isMobile ? 30 : 45,
+      [16 * sizeScale, 28 * sizeScale],
+      [0.8, 1.9],
+      [-0.55, 1.4],
+      [-0.45, 0.45],
+      [0, 1],
+      [0.84, 1]
+    );
+    const fgScale = isMobile ? 0.34 : 1;
+    addLayer(
+      isMobile ? 12 : 18,
+      [28 * fgScale, 44 * fgScale],
+      [1.2, 2.5],
+      [-0.7, 1.8],
+      [-0.25, 0.25],
+      [2],
+      [0.82, 0.98]
+    );
 
     let rafId = 0;
     let lastTime = performance.now();

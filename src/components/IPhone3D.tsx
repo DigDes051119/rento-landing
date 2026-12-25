@@ -217,7 +217,7 @@ function IPhoneModel({ scrollYProgress, mobileMode = false }: IPhoneModelProps) 
     ];
     crispTextures.forEach((tex) => {
       tex.colorSpace = THREE.SRGBColorSpace;
-      tex.anisotropy = 8;
+      tex.anisotropy = 4;
       tex.needsUpdate = true;
     });
     graffitiTexture.colorSpace = THREE.SRGBColorSpace;
@@ -792,7 +792,7 @@ export function IPhone3D({
           position: [0, 0, mobileMode ? 8.4 : 6.6],
           fov: mobileMode ? 43 : 42,
         }}
-        dpr={mobileMode ? [1.5, 2] : 1}
+        dpr={mobileMode ? [1.25, 1.5] : 1}
         gl={{
           powerPreference: 'high-performance',
           alpha: true,

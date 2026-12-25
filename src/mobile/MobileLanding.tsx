@@ -1,12 +1,22 @@
-import { lazy, memo, Suspense, useEffect, useId, useRef, useState } from 'react';
 import {
+  lazy,
+  memo,
+  Suspense,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react';
+import {
+  animate,
   AnimatePresence,
   motion,
+  useMotionValue,
   useScroll,
   useTransform,
   type MotionValue,
 } from 'framer-motion';
-import { ChevronDown } from 'lucide-react';
 import { TRANSLATIONS, type Lang } from '../i18n/translations';
 import { useGyroParallax } from './useGyroParallax';
 
@@ -724,7 +734,7 @@ function MobileHowItWorksSection({
           </div>
 
           {/* Top half: 5 steps with real hand-drawn blue marker bars */}
-          <div className="relative z-10 flex flex-col gap-2.5 pt-2 sm:gap-3">
+          <div className="relative z-10 flex flex-col gap-2.5 pt-9 sm:gap-3 sm:pt-11">
             {t.block5.steps.map((step, idx) => {
               const meta = MOBILE_STEPS_META[idx];
               const badgeSrc =
@@ -749,7 +759,7 @@ function MobileHowItWorksSection({
                       {idx + 1}
                     </span>
                   </div>
-                  <p className="relative flex-1 rotate-[0.37deg] text-[13.5px] leading-[1.2] text-[#434343] sm:text-[15.5px]">
+                  <p className="relative flex-1 rotate-[0.37deg] pr-4 text-[13.5px] leading-[1.2] text-[#434343] sm:text-[15.5px]">
                     <span className="font-bold">{step.bold}</span>
                     <span>{step.rest}</span>
                   </p>
@@ -765,7 +775,7 @@ function MobileHowItWorksSection({
           </div>
 
           {/* Bottom half: tilted sketchy comic illustration box */}
-          <div className="relative z-10 mx-auto mt-2 aspect-[713/753] max-h-[44%] w-auto max-w-[92%]">
+          <div className="relative z-10 mx-auto mt-2 aspect-[713/753] w-[90%] max-w-[380px] shrink-0">
             <img
               alt=""
               aria-hidden="true"
@@ -824,6 +834,958 @@ const EQUIPMENT_ICONS = [
 const REVEAL_VIEWPORT = { once: true, amount: 0.16 } as const;
 const REVEAL_EASE = [0.16, 1, 0.3, 1] as const;
 const HERO_START_DELAY = 1.75; // Starts right as the faster mobile loader dissolves
+
+const REVEAL_CLIPS = {
+  ltr: 'inset(-12% 100% -12% -12%)',
+  rtl: 'inset(-12% -12% -12% 100%)',
+  ttb: 'inset(-12% -12% 100% -12%)',
+  btt: 'inset(100% -12% -12% -12%)',
+} as const;
+
+function MobileRevealLine({
+  src,
+  className,
+  direction = 'ltr',
+  delay = 0,
+}: {
+  src: string;
+  className: string;
+  direction?: keyof typeof REVEAL_CLIPS;
+  delay?: number;
+}) {
+  return (
+    <motion.img
+      src={src}
+      alt=""
+      aria-hidden="true"
+      loading="lazy"
+      decoding="async"
+      initial={{ clipPath: REVEAL_CLIPS[direction], opacity: 0 }}
+      whileInView={{ clipPath: 'inset(-12% -12% -12% -12%)', opacity: 1 }}
+      viewport={REVEAL_VIEWPORT}
+      transition={{ duration: 0.65, delay, ease: REVEAL_EASE }}
+      className={`pointer-events-none ${className}`}
+    />
+  );
+}
+
+const INVENTORY_CARD_SVGS = [
+  '/images/block-6/card-1.svg',
+  '/images/block-6/card-2.svg',
+  '/images/block-6/card-3.svg',
+] as const;
+
+const INVENTORY_BAR_SVGS = [
+  '/images/block-6/rect-1.svg',
+  '/images/block-6/rect-3.svg',
+  '/images/block-6/rect-2.svg',
+] as const;
+
+const INV_CARD_MARKER_PATH =
+  'M -40 120 L 220 -60 L -40 440 L 520 -60 L -40 780 L 840 -60 L 40 1060 L 1060 120 L 360 1060 L 1060 440 L 680 1060 L 1060 800 L 960 1060';
+
+const INV_BAR_MARKER_PATH =
+  'M -60 1060 L 140 -60 L -40 620 L 340 -60 L 180 1060 L 540 -60 L 380 1060 L 740 -60 L 580 1060 L 940 -60 L 780 1060 L 1060 220 L 940 1060';
+
+function MobileMarkerSvg({
+  src,
+  markerPath,
+  strokeWidth,
+  progress,
+  start,
+  end,
+}: {
+  src: string;
+  markerPath: string;
+  strokeWidth: number;
+  progress: MotionValue<number>;
+  start: number;
+  end: number;
+}) {
+  const maskId = 'mob-inv-' + useId().replace(/:/g, '');
+  const drawProgress = useTransform(progress, (v) =>
+    easeInOutCubicMobile(Math.min(1, Math.max(0, (v - start) / (end - start))))
+  );
+  const fullFillOpacity = useTransform(drawProgress, (p) =>
+    Math.min(1, Math.max(0, (p - 0.9) / 0.1))
+  );
+
+  const getPhase = (p: number): 'hidden' | 'masked' | 'solid' =>
+    p <= 0.002 ? 'hidden' : p >= 0.995 ? 'solid' : 'masked';
+  const [phase, setPhase] = useState<'hidden' | 'masked' | 'solid'>(() =>
+    getPhase(drawProgress.get())
+  );
+  useEffect(() => {
+    const sync = (p: number) => {
+      const next = getPhase(p);
+      setPhase((prev) => (prev === next ? prev : next));
+    };
+    sync(drawProgress.get());
+    return drawProgress.on('change', sync);
+  }, [drawProgress]);
+
+  if (phase === 'hidden') return null;
+
+  return (
+    <div className="pointer-events-none absolute inset-0">
+      {phase === 'solid' ? (
+        <img
+          src={src}
+          alt=""
+          decoding="async"
+          className="block size-full max-w-none"
+          style={{ objectFit: 'fill' }}
+        />
+      ) : (
+        <svg
+          viewBox="0 0 1000 1000"
+          preserveAspectRatio="none"
+          overflow="visible"
+          className="block size-full"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <defs>
+            <mask id={maskId}>
+              <rect width="1000" height="1000" fill="black" />
+              <motion.path
+                d={markerPath}
+                fill="none"
+                stroke="white"
+                strokeWidth={strokeWidth}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                style={{ pathLength: drawProgress }}
+              />
+              <motion.rect
+                width="1000"
+                height="1000"
+                fill="white"
+                style={{ opacity: fullFillOpacity }}
+              />
+            </mask>
+          </defs>
+          <image
+            href={src}
+            x="0"
+            y="0"
+            width="1000"
+            height="1000"
+            preserveAspectRatio="none"
+            mask={`url(#${maskId})`}
+          />
+        </svg>
+      )}
+    </div>
+  );
+}
+
+function MobileScrollLine({
+  src,
+  className,
+  style,
+  direction = 'ltr',
+  progress,
+  start,
+  end,
+}: {
+  src: string;
+  className?: string;
+  style?: CSSProperties;
+  direction?: keyof typeof REVEAL_CLIPS;
+  progress: MotionValue<number>;
+  start: number;
+  end: number;
+}) {
+  const p = useTransform(progress, (v) =>
+    easeInOutCubicMobile(Math.min(1, Math.max(0, (v - start) / (end - start))))
+  );
+  const clipPath = useTransform(p, (val) => {
+    const pct = ((1 - val) * 100).toFixed(1);
+    switch (direction) {
+      case 'ltr':
+        return `inset(-12% ${pct}% -12% -12%)`;
+      case 'rtl':
+        return `inset(-12% -12% -12% ${pct}%)`;
+      case 'ttb':
+        return `inset(-12% -12% ${pct}% -12%)`;
+      case 'btt':
+        return `inset(${pct}% -12% -12% -12%)`;
+    }
+  });
+  const opacity = useTransform(p, (val) => Math.min(1, val * 2.5));
+
+  return (
+    <motion.img
+      src={src}
+      alt=""
+      aria-hidden="true"
+      loading="lazy"
+      decoding="async"
+      style={{ ...style, clipPath, opacity }}
+      className={`pointer-events-none ${className ?? ''}`}
+    />
+  );
+}
+
+function MobileInventorySection({
+  lang,
+  gyroX,
+  gyroY,
+}: {
+  lang: Lang;
+  gyroX: MotionValue<number>;
+  gyroY: MotionValue<number>;
+}) {
+  const t = TRANSLATIONS[lang];
+  const sectionRef = useRef<HTMLElement>(null);
+  const { scrollYProgress } = useScroll({
+    target: sectionRef,
+    offset: ['start end', 'end start'],
+  });
+
+  // 0 -> 1 on enter [0.08..0.38], hold [0.38..0.70], 1 -> 0 reverse exit [0.70..0.94]
+  const playProgress = useTransform(scrollYProgress, (v) => {
+    if (v <= 0.08) return 0;
+    if (v < 0.38) return (v - 0.08) / 0.3;
+    if (v <= 0.7) return 1;
+    if (v < 0.94) return 1 - (v - 0.7) / 0.24;
+    return 0;
+  });
+
+  const backX = useTransform(gyroX, [-1, 1], [10, -10]);
+  const backY = useTransform(gyroY, [-1, 1], [6, -6]);
+  const midX = useTransform(gyroX, [-1, 1], [-10, 10]);
+  const midY = useTransform(gyroY, [-1, 1], [-6, 6]);
+
+  const title1P = useTransform(playProgress, (v) =>
+    1 - Math.pow(1 - Math.min(1, Math.max(0, v / 0.24)), 3)
+  );
+  const title1Scale = useTransform(title1P, (p) => 0.1 + p * 0.9);
+  const title1Opacity = useTransform(title1P, (p) => Math.min(1, p * 2.2));
+
+  const title2P = useTransform(playProgress, (v) =>
+    1 - Math.pow(1 - Math.min(1, Math.max(0, (v - 0.06) / 0.24)), 3)
+  );
+  const title2Scale = useTransform(title2P, (p) => 0.1 + p * 0.9);
+  const title2Opacity = useTransform(title2P, (p) => Math.min(1, p * 2.2));
+
+  const card1TextOpacity = useTransform(playProgress, (v) =>
+    Math.min(1, Math.max(0, (v - 0.26) / 0.1))
+  );
+  const card2TextOpacity = useTransform(playProgress, (v) =>
+    Math.min(1, Math.max(0, (v - 0.34) / 0.1))
+  );
+  const card3TextOpacity = useTransform(playProgress, (v) =>
+    Math.min(1, Math.max(0, (v - 0.42) / 0.1))
+  );
+  const cardTextOpacities = [
+    card1TextOpacity,
+    card2TextOpacity,
+    card3TextOpacity,
+  ];
+  const cardWindows: [number, number][] = [
+    [0.18, 0.36],
+    [0.26, 0.44],
+    [0.34, 0.52],
+  ];
+
+  const bar1TextOpacity = useTransform(playProgress, (v) =>
+    Math.min(1, Math.max(0, (v - 0.54) / 0.1))
+  );
+  const bar2TextOpacity = useTransform(playProgress, (v) =>
+    Math.min(1, Math.max(0, (v - 0.62) / 0.1))
+  );
+  const bar3TextOpacity = useTransform(playProgress, (v) =>
+    Math.min(1, Math.max(0, (v - 0.7) / 0.1))
+  );
+  const barTextOpacities = [bar1TextOpacity, bar2TextOpacity, bar3TextOpacity];
+  const barWindows: [number, number][] = [
+    [0.46, 0.62],
+    [0.54, 0.7],
+    [0.62, 0.78],
+  ];
+
+  return (
+    <section
+      ref={sectionRef}
+      id="inventory"
+      className="relative h-[240vh] w-full scroll-mt-0"
+    >
+      <div className="sticky top-0 flex min-h-[100svh] w-full items-center justify-center overflow-hidden px-4 pb-6 pt-18">
+        <div className="mx-auto w-full max-w-[760px]">
+          <motion.div
+            style={{ x: backX, y: backY }}
+            className="mb-4 flex flex-col items-start gap-1 sm:mb-6"
+          >
+            <motion.img
+              style={{
+                scale: title1Scale,
+                opacity: title1Opacity,
+                transformOrigin: '100% 50%',
+              }}
+              src={
+                lang === 'KG'
+                  ? '/images/block-6/title-1-kg.svg'
+                  : lang === 'EN'
+                    ? '/images/block-6/title-1-en.svg'
+                    : '/images/block-6/title-katalog.svg'
+              }
+              alt={
+                lang === 'KG'
+                  ? 'КАТАЛОГ ЖАНА'
+                  : lang === 'EN'
+                    ? 'GEAR CATALOG'
+                    : 'КАТАЛОГ И КЛАССЫ'
+              }
+              loading="lazy"
+              decoding="async"
+              className="h-auto w-[86%] max-w-[460px] object-contain"
+            />
+            <MobileScrollLine
+              src="/images/block-6/vector-108.svg"
+              direction="ltr"
+              progress={playProgress}
+              start={0.14}
+              end={0.26}
+              className="-mt-0.5 h-auto w-[40%] max-w-[200px]"
+            />
+            <motion.img
+              style={{
+                scale: title2Scale,
+                opacity: title2Opacity,
+                transformOrigin: '0% 50%',
+              }}
+              src={
+                lang === 'KG'
+                  ? '/images/block-6/title-2-kg.svg'
+                  : lang === 'EN'
+                    ? '/images/block-6/title-2-en.svg'
+                    : '/images/block-6/title-inventarya.svg'
+              }
+              alt={
+                lang === 'KG'
+                  ? 'ИНВЕНТАРЬ'
+                  : lang === 'EN'
+                    ? 'RENTAL TIERS'
+                    : 'ИНВЕНТАРЯ'
+              }
+              loading="lazy"
+              decoding="async"
+              className="ml-auto mt-0.5 h-auto w-[58%] max-w-[320px] object-contain"
+            />
+            <MobileScrollLine
+              src="/images/block-6/vector-109.svg"
+              direction="rtl"
+              progress={playProgress}
+              start={0.18}
+              end={0.3}
+              className="ml-auto -mt-0.5 h-auto w-[36%] max-w-[180px]"
+            />
+          </motion.div>
+
+          {/* 3 Tier Cards with marker draw-in & reverse erase */}
+          <motion.div
+            style={{ x: midX, y: midY }}
+            className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4"
+          >
+            {t.block6.cards.map((card, idx) => (
+              <div
+                key={idx}
+                className="relative flex flex-col justify-between px-4 py-3.5 sm:px-5 sm:py-5"
+              >
+                <MobileMarkerSvg
+                  src={INVENTORY_CARD_SVGS[idx]}
+                  markerPath={INV_CARD_MARKER_PATH}
+                  strokeWidth={260}
+                  progress={playProgress}
+                  start={cardWindows[idx][0]}
+                  end={cardWindows[idx][1]}
+                />
+
+                {idx === 0 && (
+                  <>
+                    <MobileScrollLine
+                      src="/images/block-6/vector-88.svg"
+                      direction="ttb"
+                      progress={playProgress}
+                      start={0.28}
+                      end={0.4}
+                      className="absolute -left-1.5 top-[22%] z-20 h-[44%] w-auto"
+                    />
+                    <MobileScrollLine
+                      src="/images/block-6/vector-89.svg"
+                      direction="ltr"
+                      progress={playProgress}
+                      start={0.32}
+                      end={0.44}
+                      className="absolute -right-1.5 -top-2.5 z-20 h-9 w-auto"
+                    />
+                  </>
+                )}
+                {idx === 1 && (
+                  <>
+                    <MobileScrollLine
+                      src="/images/block-6/vector-90.svg"
+                      direction="ltr"
+                      progress={playProgress}
+                      start={0.36}
+                      end={0.48}
+                      className="absolute -bottom-1 left-[8%] z-20 h-auto w-[46%]"
+                    />
+                    <MobileScrollLine
+                      src="/images/block-6/vector-91.svg"
+                      direction="ttb"
+                      progress={playProgress}
+                      start={0.4}
+                      end={0.5}
+                      className="absolute right-1.5 top-[10%] z-20 h-11 w-auto"
+                    />
+                    <MobileScrollLine
+                      src="/images/block-6/vector-94.svg"
+                      direction="ltr"
+                      progress={playProgress}
+                      start={0.44}
+                      end={0.54}
+                      className="absolute right-1 top-[20%] z-20 h-7 w-auto"
+                    />
+                  </>
+                )}
+                {idx === 2 && (
+                  <>
+                    <MobileScrollLine
+                      src="/images/block-6/vector-95.svg"
+                      direction="ltr"
+                      progress={playProgress}
+                      start={0.46}
+                      end={0.56}
+                      className="absolute -right-1.5 -top-2.5 z-20 h-8 w-auto"
+                    />
+                    <MobileScrollLine
+                      src="/images/block-6/vector-96.svg"
+                      direction="ltr"
+                      progress={playProgress}
+                      start={0.5}
+                      end={0.6}
+                      className="absolute right-2.5 -top-2 z-20 h-9 w-auto"
+                    />
+                  </>
+                )}
+
+                <motion.div
+                  style={{ opacity: cardTextOpacities[idx] }}
+                  className="relative z-10"
+                >
+                  <p className="text-[20px] font-medium leading-[1.12] text-[#434343] sm:text-[22px]">
+                    <span>{card.prefix}</span>
+                    <span className="font-bold text-[#007DE4]">
+                      {card.tier}
+                    </span>
+                  </p>
+                  <div className="mt-1.5 space-y-0.5 text-[13.5px] leading-[1.28] text-[#434343] sm:mt-3 sm:text-[14.5px]">
+                    {card.lines.map((line, lineIdx) => (
+                      <p key={lineIdx}>{line}</p>
+                    ))}
+                  </div>
+                </motion.div>
+              </div>
+            ))}
+          </motion.div>
+
+          {/* 3 Blue Equipment Bars with marker draw-in & reverse erase */}
+          <motion.div
+            style={{ x: backX, y: midY }}
+            className="mt-4 grid grid-cols-1 gap-2.5 sm:mt-5 sm:grid-cols-3 sm:gap-3"
+          >
+            {t.block6.bars.map((bar, idx) => (
+              <div
+                key={idx}
+                className="relative flex items-center gap-3 px-4 py-3 text-white sm:py-4"
+              >
+                <MobileMarkerSvg
+                  src={INVENTORY_BAR_SVGS[idx]}
+                  markerPath={INV_BAR_MARKER_PATH}
+                  strokeWidth={290}
+                  progress={playProgress}
+                  start={barWindows[idx][0]}
+                  end={barWindows[idx][1]}
+                />
+                {idx === 0 && (
+                  <MobileScrollLine
+                    src="/images/block-6/vector-108.svg"
+                    direction="ltr"
+                    progress={playProgress}
+                    start={0.58}
+                    end={0.7}
+                    className="absolute -bottom-1.5 left-4 z-20 h-auto w-[46%]"
+                  />
+                )}
+                {idx === 2 && (
+                  <MobileScrollLine
+                    src="/images/block-6/vector-109.svg"
+                    direction="rtl"
+                    progress={playProgress}
+                    start={0.72}
+                    end={0.84}
+                    className="absolute -top-1.5 right-4 z-20 h-auto w-[42%]"
+                  />
+                )}
+                <motion.div
+                  style={{ opacity: barTextOpacities[idx] }}
+                  className="relative z-10 flex items-center gap-3"
+                >
+                  <img
+                    src={EQUIPMENT_ICONS[idx]}
+                    alt=""
+                    aria-hidden="true"
+                    loading="lazy"
+                    decoding="async"
+                    className="h-8 w-8 shrink-0 object-contain sm:h-9 sm:w-9"
+                  />
+                  <div className="min-w-0">
+                    <p className="text-[14.5px] font-semibold leading-tight sm:text-[15.5px]">
+                      {bar.title}
+                    </p>
+                    <p className="mt-0.5 text-[12.5px] leading-snug text-white/90 sm:text-[13px]">
+                      {bar.body}
+                    </p>
+                  </div>
+                </motion.div>
+              </div>
+            ))}
+          </motion.div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+const MOBILE_FAQ_INACTIVE_BGS = [
+  '/images/block-7/vector-115.svg',
+  '/images/block-7/vector-115.svg',
+  '/images/block-7/vector-116.svg',
+  '/images/block-7/vector-117.svg',
+  '/images/block-7/vector-118.svg',
+  '/images/block-7/vector-119.svg',
+  '/images/block-7/vector-120.svg',
+] as const;
+
+const MOBILE_FAQ_ACTIVE_ACCENTS: {
+  src: string;
+  className?: string;
+  style?: CSSProperties;
+  direction: keyof typeof REVEAL_CLIPS;
+  delay: number;
+}[] = [
+  {
+    src: '/images/block-7/vector-123.svg',
+    style: { left: '72%', top: '-10%', width: '22%', height: 'auto' },
+    direction: 'ltr',
+    delay: 0.03,
+  },
+  {
+    src: '/images/block-7/vector-124.svg',
+    style: { left: '64%', bottom: '-3%', width: '15%', height: 'auto' },
+    direction: 'rtl',
+    delay: 0.05,
+  },
+  {
+    src: '/images/block-7/vector-125.svg',
+    style: { left: '3%', bottom: '0%', width: '11%', height: 'auto' },
+    direction: 'ltr',
+    delay: 0.06,
+  },
+  {
+    src: '/images/block-7/vector-126.svg',
+    style: { left: '2.8%', bottom: '-6%', width: '13%', height: 'auto' },
+    direction: 'ltr',
+    delay: 0.08,
+  },
+  {
+    src: '/images/block-7/vector-127.svg',
+    style: { left: '14.3%', top: '-7%', width: '1.7%', height: '11%' },
+    direction: 'ltr',
+    delay: 0.09,
+  },
+  {
+    src: '/images/block-7/vector-128.svg',
+    style: { left: '15.2%', top: '-4.5%', width: '2.4%', height: '11%' },
+    direction: 'ltr',
+    delay: 0.1,
+  },
+  {
+    src: '/images/block-7/vector-129.svg',
+    style: { left: '17.3%', top: '-2.5%', width: '2.4%', height: '9.5%' },
+    direction: 'ltr',
+    delay: 0.11,
+  },
+  {
+    src: '/images/block-7/vector-130.svg',
+    style: { left: '19.4%', top: '-5.5%', width: '2.8%', height: '11.5%' },
+    direction: 'ltr',
+    delay: 0.12,
+  },
+  {
+    src: '/images/block-7/vector-131.svg',
+    style: { right: '1.2%', bottom: '0.5%', width: '5.5%', height: '28%' },
+    direction: 'rtl',
+    delay: 0.13,
+  },
+  {
+    src: '/images/block-7/vector-132.svg',
+    style: { right: '0.8%', bottom: '0%', width: '4.2%', height: '18%' },
+    direction: 'rtl',
+    delay: 0.14,
+  },
+  {
+    src: '/images/block-7/vector-139.svg',
+    style: { right: '3.5%', top: '0.5%', width: '6.8%', height: '94%' },
+    direction: 'ttb',
+    delay: 0.15,
+  },
+  {
+    src: '/images/block-7/vector-140.svg',
+    style: { right: '0.6%', top: '3%', width: '7.7%', height: '94%' },
+    direction: 'btt',
+    delay: 0.16,
+  },
+  {
+    src: '/images/block-7/vector-141.svg',
+    style: { right: '0.6%', top: '2.5%', width: '5.4%', height: '31%' },
+    direction: 'rtl',
+    delay: 0.17,
+  },
+  {
+    src: '/images/block-7/vector-142.svg',
+    style: { right: '0.4%', top: '1.8%', width: '7.9%', height: '37%' },
+    direction: 'rtl',
+    delay: 0.18,
+  },
+  {
+    src: '/images/block-7/vector-143.svg',
+    style: { right: '0.2%', top: '3.8%', width: '9.6%', height: '52%' },
+    direction: 'rtl',
+    delay: 0.19,
+  },
+  {
+    src: '/images/block-7/vector-144.svg',
+    style: { right: '0.8%', bottom: '7.5%', width: '5.6%', height: '36%' },
+    direction: 'rtl',
+    delay: 0.2,
+  },
+];
+
+function MobileFaqCard({
+  question,
+  index,
+  isActive,
+  onSelect,
+  playProgress,
+}: {
+  question: string;
+  index: number;
+  isActive: boolean;
+  onSelect: () => void;
+  playProgress: MotionValue<number>;
+}) {
+  const start = 0.28 + index * 0.045;
+  const end = start + 0.16;
+  const p = useTransform(playProgress, (v) =>
+    easeInOutCubicMobile(Math.min(1, Math.max(0, (v - start) / (end - start))))
+  );
+  const opacity = p;
+  const x = useTransform(p, (val) => (1 - val) * 48);
+
+  return (
+    <motion.div style={{ opacity, x }} className="relative">
+      <button
+        type="button"
+        onClick={onSelect}
+        aria-pressed={isActive}
+        className={`relative flex min-h-[58px] w-full cursor-pointer items-center px-4 py-3 text-left transition-transform duration-200 sm:min-h-[68px] sm:px-6 ${
+          isActive ? '-translate-x-1.5' : ''
+        }`}
+      >
+        <img
+          src={
+            isActive
+              ? '/images/block-7/vector-114.svg'
+              : MOBILE_FAQ_INACTIVE_BGS[index]
+          }
+          alt=""
+          aria-hidden="true"
+          loading="lazy"
+          decoding="async"
+          className="pointer-events-none absolute inset-0 block size-full max-w-none"
+        />
+        <span className="relative z-10 rotate-[0.37deg] pr-5 text-[14px] font-normal leading-[1.25] text-[#434343] sm:pr-7 sm:text-[16.5px]">
+          {question}
+        </span>
+
+        <AnimatePresence>
+          {isActive &&
+            MOBILE_FAQ_ACTIVE_ACCENTS.map((acc) => (
+              <motion.img
+                key={acc.src}
+                src={acc.src}
+                alt=""
+                aria-hidden="true"
+                initial={{ clipPath: REVEAL_CLIPS[acc.direction], opacity: 0 }}
+                animate={{
+                  clipPath: 'inset(-15% -15% -15% -15%)',
+                  opacity: 1,
+                }}
+                exit={{ clipPath: REVEAL_CLIPS[acc.direction], opacity: 0 }}
+                transition={{
+                  duration: 0.34,
+                  delay: acc.delay,
+                  ease: REVEAL_EASE,
+                }}
+                style={acc.style}
+                className={`pointer-events-none absolute z-20 max-w-none ${acc.className ?? ''}`}
+              />
+            ))}
+        </AnimatePresence>
+      </button>
+    </motion.div>
+  );
+}
+
+function MobileFaqSection({
+  lang,
+  gyroX,
+  gyroY,
+}: {
+  lang: Lang;
+  gyroX: MotionValue<number>;
+  gyroY: MotionValue<number>;
+}) {
+  const t = TRANSLATIONS[lang];
+  const sectionRef = useRef<HTMLElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [boxHeight, setBoxHeight] = useState<number | 'auto'>('auto');
+
+  useEffect(() => {
+    const el = contentRef.current;
+    if (!el) return;
+    setBoxHeight(el.getBoundingClientRect().height);
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) {
+        setBoxHeight(entry.target.getBoundingClientRect().height);
+      }
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  const { scrollYProgress } = useScroll({
+    target: sectionRef,
+    offset: ['start end', 'end start'],
+  });
+  const playProgress = useMotionValue(0);
+
+  useEffect(() => {
+    const isInRange = (v: number) => v >= 0.08 && v < 0.92;
+    let entered = isInRange(scrollYProgress.get());
+    let activeAnim: ReturnType<typeof animate> | null = null;
+
+    if (entered && playProgress.get() < 1) {
+      activeAnim = animate(playProgress, 1, {
+        duration: 2.8,
+        ease: 'easeInOut',
+      });
+    }
+
+    const unsub = scrollYProgress.on('change', (v) => {
+      if (isInRange(v) && !entered) {
+        entered = true;
+        activeAnim?.stop();
+        activeAnim = animate(playProgress, 1, {
+          duration: 2.8,
+          ease: 'easeInOut',
+        });
+      } else if ((v < 0.06 || v >= 0.94) && entered) {
+        entered = false;
+        activeAnim?.stop();
+        activeAnim = animate(playProgress, 0, {
+          duration: 1.6,
+          ease: 'easeInOut',
+        });
+      }
+    });
+
+    return () => {
+      activeAnim?.stop();
+      unsub();
+    };
+  }, [playProgress, scrollYProgress]);
+
+  const backX = useTransform(gyroX, [-1, 1], [10, -10]);
+  const backY = useTransform(gyroY, [-1, 1], [6, -6]);
+  const midX = useTransform(gyroX, [-1, 1], [-8, 8]);
+  const midY = useTransform(gyroY, [-1, 1], [-5, 5]);
+  const frontX = useTransform(gyroX, [-1, 1], [-12, 12]);
+  const frontY = useTransform(gyroY, [-1, 1], [-7, 7]);
+
+  const answerTextOpacity = useTransform(playProgress, [0.32, 0.48], [0, 1]);
+  const activeItem = t.block7.items[activeIndex] ?? t.block7.items[0];
+
+  return (
+    <section
+      ref={sectionRef}
+      id="faq"
+      className="relative scroll-mt-20 px-4 py-14 sm:py-20"
+    >
+      <div className="mx-auto max-w-[760px]">
+        {/* Full-width FAQ title SVG + 4 desktop sketchy blue letter accents */}
+        <motion.div
+          style={{ x: backX, y: backY }}
+          className="relative z-20 aspect-[853/372] w-full"
+        >
+          <MobileMarkerSvg
+            src="/images/block-7/faq.svg"
+            markerPath={INV_CARD_MARKER_PATH}
+            strokeWidth={320}
+            progress={playProgress}
+            start={0.02}
+            end={0.28}
+          />
+          <MobileScrollLine
+            src="/images/block-7/vector-135.svg"
+            direction="ltr"
+            progress={playProgress}
+            start={0.16}
+            end={0.3}
+            style={{
+              left: '13.15%',
+              top: '15.14%',
+              width: '25.79%',
+              height: '3.1%',
+            }}
+            className="absolute z-20"
+          />
+          <MobileScrollLine
+            src="/images/block-7/vector-136.svg"
+            direction="ttb"
+            progress={playProgress}
+            start={0.2}
+            end={0.34}
+            style={{
+              left: '70.38%',
+              top: '15.39%',
+              width: '22.59%',
+              height: '64.01%',
+            }}
+            className="absolute z-20"
+          />
+          <MobileScrollLine
+            src="/images/block-7/vector-137.svg"
+            direction="btt"
+            progress={playProgress}
+            start={0.24}
+            end={0.38}
+            style={{
+              left: '81.61%',
+              top: '9.38%',
+              width: '18.53%',
+              height: '59.48%',
+            }}
+            className="absolute z-20"
+          />
+          <MobileScrollLine
+            src="/images/block-7/vector-138.svg"
+            direction="ltr"
+            progress={playProgress}
+            start={0.28}
+            end={0.42}
+            style={{
+              left: '86.83%',
+              top: '58.21%',
+              width: '12.00%',
+              height: '24.50%',
+            }}
+            className="absolute z-20"
+          />
+        </motion.div>
+
+        {/* Tilted white answer box backed by Figma vector-113.svg + corner accents */}
+        <motion.div
+          style={{ x: midX, y: midY }}
+          animate={{ height: boxHeight }}
+          transition={{ duration: 0.36, ease: REVEAL_EASE }}
+          className="relative z-10 -mt-[6%] w-full overflow-visible sm:-mt-[7%]"
+        >
+          <MobileMarkerSvg
+            src="/images/block-7/vector-113.svg"
+            markerPath={INV_CARD_MARKER_PATH}
+            strokeWidth={340}
+            progress={playProgress}
+            start={0.14}
+            end={0.42}
+          />
+          <MobileScrollLine
+            src="/images/block-7/vector-133.svg"
+            direction="btt"
+            progress={playProgress}
+            start={0.32}
+            end={0.46}
+            className="absolute bottom-[1.5%] right-[1.5%] z-20 h-[14%] w-auto"
+          />
+          <MobileScrollLine
+            src="/images/block-7/vector-134.svg"
+            direction="ltr"
+            progress={playProgress}
+            start={0.34}
+            end={0.48}
+            className="absolute bottom-[0.5%] left-[0.2%] z-20 h-[5%] w-auto"
+          />
+
+          <motion.div
+            style={{ opacity: answerTextOpacity }}
+            className="relative z-10"
+          >
+            <div
+              ref={contentRef}
+              className="rotate-[0.37deg] px-6 pb-8 pt-10 sm:px-10 sm:pb-10 sm:pt-14"
+            >
+              <motion.div
+                key={activeIndex}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.28, ease: REVEAL_EASE }}
+              >
+                <p className="text-[19px] font-medium leading-[1.18] text-[#434343] sm:text-[24px]">
+                  {activeItem.question}
+                </p>
+                <p className="mt-3 text-[14.5px] font-normal leading-[1.38] text-[#434343] sm:mt-4 sm:text-[16.5px]">
+                  {activeItem.answer}
+                </p>
+              </motion.div>
+            </div>
+          </motion.div>
+        </motion.div>
+
+        {/* 7 clickable Figma SVG question cards with sketchy accents & cross-hatch */}
+        <motion.div
+          style={{ x: frontX, y: frontY }}
+          className="mt-6 flex flex-col gap-3 pl-2 pr-1 sm:mt-8 sm:gap-3.5 sm:pl-2"
+        >
+          {t.block7.items.map((item, idx) => (
+            <MobileFaqCard
+              key={idx}
+              question={item.question}
+              index={idx}
+              isActive={activeIndex === idx}
+              onSelect={() => setActiveIndex(idx)}
+              playProgress={playProgress}
+            />
+          ))}
+        </motion.div>
+      </div>
+    </section>
+  );
+}
 
 function buildMarkerZigzag(w: number, h: number, reverse = false) {
   const steps = 6;
@@ -999,13 +1961,11 @@ function MobileAdvantagesSection({
   const t = TRANSLATIONS[lang];
   const sectionRef = useRef<HTMLElement>(null);
   const [mount3D, setMount3D] = useState(false);
-  const [is3DVisible, setIs3DVisible] = useState(false);
 
   useEffect(() => {
     const el = sectionRef.current;
     if (!el || typeof IntersectionObserver === 'undefined') {
       setMount3D(true);
-      setIs3DVisible(true);
       return;
     }
 
@@ -1013,21 +1973,18 @@ function MobileAdvantagesSection({
       ([entry]) => {
         if (entry.isIntersecting) {
           setMount3D(true);
-          setIs3DVisible(true);
-        } else {
-          setIs3DVisible(false);
         }
       },
-      { rootMargin: '450px 0px' }
+      { rootMargin: '600px 0px' }
     );
     observer.observe(el);
 
-    // Idle fallback so 3D chunk warms softly after Hero is already visible
-    const idleTimer = window.setTimeout(() => setMount3D(true), 1800);
+    // Warm 3D chunk & WebGL shaders behind the loader (matching desktop strategy)
+    const warmTimer = window.setTimeout(() => setMount3D(true), 700);
 
     return () => {
       observer.disconnect();
-      window.clearTimeout(idleTimer);
+      window.clearTimeout(warmTimer);
     };
   }, []);
 
@@ -1047,7 +2004,7 @@ function MobileAdvantagesSection({
       className="relative z-[40] h-[320vh] w-full scroll-mt-0"
     >
       <div className="sticky top-0 h-[100svh] w-full overflow-hidden">
-        {/* Full-screen real 3D iPhone layer (deferred until near viewport or idle, paused when off-screen) */}
+        {/* Full-screen real 3D iPhone layer (warmed behind loader, always active when mounted) */}
         <motion.div
           className="absolute inset-0 z-10"
           style={{ x: phoneParallaxX, y: phoneParallaxY }}
@@ -1057,7 +2014,7 @@ function MobileAdvantagesSection({
               <IPhone3D
                 scrollYProgress={scrollYProgress}
                 mobileMode
-                active={is3DVisible}
+                active
                 className="h-full w-full cursor-grab active:cursor-grabbing"
               />
             </Suspense>
@@ -1139,13 +2096,10 @@ export const MobileLanding = memo(function MobileLanding({
   onNavigateId: _onNavigateId,
 }: MobileLandingProps) {
   const t = TRANSLATIONS[lang];
-  const [activeFaq, setActiveFaq] = useState<number>(0);
 
   const { gyroX, gyroY } = useGyroParallax();
   const frontX = useTransform(gyroX, [-1, 1], [-16, 16]);
   const frontY = useTransform(gyroY, [-1, 1], [-10, 10]);
-  const midX = useTransform(gyroX, [-1, 1], [-10, 10]);
-  const midY = useTransform(gyroY, [-1, 1], [-6, 6]);
   const backX = useTransform(gyroX, [-1, 1], [10, -10]);
   const backY = useTransform(gyroY, [-1, 1], [6, -6]);
   const waveX = useTransform(gyroX, [-1, 1], [14, -14]);
@@ -1466,218 +2420,10 @@ export const MobileLanding = memo(function MobileLanding({
       <MobileHowItWorksSection lang={lang} gyroX={gyroX} gyroY={gyroY} />
 
       {/* 5. CATALOG & TIERS */}
-      <section
-        id="inventory"
-        className="relative scroll-mt-20 px-4 py-16 sm:py-20"
-      >
-        <div className="mx-auto max-w-[760px]">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={REVEAL_VIEWPORT}
-            transition={{ duration: 0.65, ease: REVEAL_EASE }}
-            style={{ x: backX, y: backY }}
-            className="mb-8 flex flex-col items-start gap-2"
-          >
-            <img
-              src={
-                lang === 'KG'
-                  ? '/images/block-6/title-1-kg.svg'
-                  : lang === 'EN'
-                    ? '/images/block-6/title-1-en.svg'
-                    : '/images/block-6/title-katalog.svg'
-              }
-              alt={
-                lang === 'KG'
-                  ? 'КАТАЛОГ ЖАНА'
-                  : lang === 'EN'
-                    ? 'GEAR CATALOG'
-                    : 'КАТАЛОГ И КЛАССЫ'
-              }
-              loading="lazy"
-              decoding="async"
-              className="h-auto w-[92%] max-w-[500px] object-contain"
-            />
-            <img
-              src={
-                lang === 'KG'
-                  ? '/images/block-6/title-2-kg.svg'
-                  : lang === 'EN'
-                    ? '/images/block-6/title-2-en.svg'
-                    : '/images/block-6/title-inventarya.svg'
-              }
-              alt={
-                lang === 'KG'
-                  ? 'ИНВЕНТАРЬ'
-                  : lang === 'EN'
-                    ? 'RENTAL TIERS'
-                    : 'ИНВЕНТАРЯ'
-              }
-              loading="lazy"
-              decoding="async"
-              className="ml-auto h-auto w-[62%] max-w-[340px] object-contain"
-            />
-          </motion.div>
-
-          {/* 3 Tier Cards */}
-          <motion.div
-            style={{ x: midX, y: midY }}
-            className="grid grid-cols-1 gap-4 sm:grid-cols-3"
-          >
-            {t.block6.cards.map((card, idx) => (
-              <motion.div
-                key={idx}
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={REVEAL_VIEWPORT}
-                transition={{
-                  duration: 0.55,
-                  delay: idx * 0.06,
-                  ease: REVEAL_EASE,
-                }}
-                className={`flex flex-col justify-between border-2 border-[#007DE4] bg-white p-5 shadow-[3px_3px_0_#007DE4] ${
-                  idx === 0
-                    ? '-rotate-[0.6deg]'
-                    : idx === 2
-                      ? 'rotate-[0.6deg]'
-                      : ''
-                }`}
-              >
-                <p className="text-[24px] font-medium leading-[1.15] text-[#434343]">
-                  <span>{card.prefix}</span>
-                  <span className="font-bold text-[#007DE4]">{card.tier}</span>
-                </p>
-                <div className="mt-4 space-y-0.5 text-[15px] leading-[1.35] text-[#434343]">
-                  {card.lines.map((line, lineIdx) => (
-                    <p key={lineIdx}>{line}</p>
-                  ))}
-                </div>
-              </motion.div>
-            ))}
-          </motion.div>
-
-          {/* 3 Blue Equipment Bars */}
-          <motion.div
-            style={{ x: backX, y: midY }}
-            className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3"
-          >
-            {t.block6.bars.map((bar, idx) => (
-              <motion.div
-                key={idx}
-                initial={{ opacity: 0, y: 16 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={REVEAL_VIEWPORT}
-                transition={{
-                  duration: 0.5,
-                  delay: idx * 0.06,
-                  ease: REVEAL_EASE,
-                }}
-                className={`flex items-center gap-3.5 bg-[#007DE4] px-4 py-4 text-white shadow-[3px_3px_0_rgba(0,91,173,0.22)] ${
-                  idx % 2 === 0 ? '-rotate-[0.5deg]' : 'rotate-[0.5deg]'
-                }`}
-              >
-                <img
-                  src={EQUIPMENT_ICONS[idx]}
-                  alt=""
-                  aria-hidden="true"
-                  loading="lazy"
-                  decoding="async"
-                  className="h-10 w-10 shrink-0 object-contain"
-                />
-                <div className="min-w-0">
-                  <p className="text-[16px] font-semibold leading-tight">
-                    {bar.title}
-                  </p>
-                  <p className="mt-1 text-[13px] leading-snug text-white/90">
-                    {bar.body}
-                  </p>
-                </div>
-              </motion.div>
-            ))}
-          </motion.div>
-        </div>
-      </section>
+      <MobileInventorySection lang={lang} gyroX={gyroX} gyroY={gyroY} />
 
       {/* 6. FAQ */}
-      <section id="faq" className="relative scroll-mt-20 px-4 py-16 sm:py-20">
-        <div className="mx-auto max-w-[760px]">
-          <motion.div
-            initial={{ opacity: 0, y: 18 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={REVEAL_VIEWPORT}
-            transition={{ duration: 0.6, ease: REVEAL_EASE }}
-            style={{ x: backX, y: backY }}
-            className="relative mb-8 inline-block"
-          >
-            <img
-              src="/images/block-7/faq.svg"
-              alt="FAQ"
-              loading="lazy"
-              decoding="async"
-              className="h-auto w-[220px] sm:w-[300px]"
-            />
-            <img
-              src="/images/block-7/vector-135.svg"
-              alt=""
-              aria-hidden="true"
-              loading="lazy"
-              decoding="async"
-              className="pointer-events-none absolute left-[22%] top-[14%] h-auto w-[34%]"
-            />
-          </motion.div>
-
-          <motion.div
-            style={{ x: midX, y: midY }}
-            className="flex flex-col gap-3"
-          >
-            {t.block7.items.map((item, idx) => {
-              const isOpen = activeFaq === idx;
-              return (
-                <div
-                  key={idx}
-                  className={`overflow-hidden bg-white transition-all duration-200 ${
-                    isOpen
-                      ? 'border-[2.5px] border-[#007DE4] shadow-[3px_3px_0_#007DE4]'
-                      : 'border-[1.5px] border-[#007DE4]/75'
-                  }`}
-                >
-                  <button
-                    type="button"
-                    aria-expanded={isOpen}
-                    onClick={() => setActiveFaq(isOpen ? -1 : idx)}
-                    className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-4 text-left"
-                  >
-                    <span className="text-[16px] font-medium leading-[1.3] text-[#434343] sm:text-[18px]">
-                      {item.question}
-                    </span>
-                    <ChevronDown
-                      className={`h-5 w-5 shrink-0 text-[#007DE4] transition-transform duration-250 ${
-                        isOpen ? 'rotate-180' : ''
-                      }`}
-                    />
-                  </button>
-
-                  <AnimatePresence initial={false}>
-                    {isOpen && (
-                      <motion.div
-                        initial={{ height: 0, opacity: 0 }}
-                        animate={{ height: 'auto', opacity: 1 }}
-                        exit={{ height: 0, opacity: 0 }}
-                        transition={{ duration: 0.26, ease: REVEAL_EASE }}
-                        className="overflow-hidden"
-                      >
-                        <div className="border-t border-[#007DE4]/20 px-4 pb-4 pt-3 text-[15px] leading-[1.45] text-[#434343]">
-                          {item.answer}
-                        </div>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                </div>
-              );
-            })}
-          </motion.div>
-        </div>
-      </section>
+      <MobileFaqSection lang={lang} gyroX={gyroX} gyroY={gyroY} />
 
       {/* 7. FINAL CTA */}
       <section
@@ -1691,38 +2437,86 @@ export const MobileLanding = memo(function MobileLanding({
             viewport={REVEAL_VIEWPORT}
             transition={{ duration: 0.65, ease: REVEAL_EASE }}
             style={{ x: backX, y: backY }}
-            className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between"
+            className="relative flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between"
           >
-            <h2 className="m-0 text-[38px] font-semibold uppercase leading-[0.92] tracking-tight text-[#434343] sm:text-[52px]">
-              {t.block8.headingLeft[0]}
-              <br />
-              {t.block8.headingLeft[1]}
-              <br />
-              {t.block8.headingLeft[2]}
-            </h2>
+            <div className="relative">
+              <h2 className="m-0 text-[38px] font-semibold uppercase leading-[0.92] tracking-tight text-[#434343] sm:text-[52px]">
+                {t.block8.headingLeft[0]}
+                <br />
+                {t.block8.headingLeft[1]}
+                <br />
+                {t.block8.headingLeft[2]}
+              </h2>
+              <MobileRevealLine
+                src="/images/block-8/vector-148.svg"
+                direction="ltr"
+                delay={0.18}
+                className="absolute -bottom-5 left-[44%] h-12 w-auto sm:-bottom-6 sm:h-14"
+              />
+            </div>
 
-            <h2 className="m-0 self-end text-right text-[38px] font-semibold uppercase leading-[0.95] tracking-tight text-[#007DE4] sm:self-start sm:text-[52px]">
-              {t.block8.headingRight[0]}
-              <br />
-              {t.block8.headingRight[1]}
-            </h2>
+            <div className="relative self-end sm:self-start">
+              <MobileRevealLine
+                src="/images/block-8/vector-149.svg"
+                direction="ltr"
+                delay={0.22}
+                className="absolute -top-5 left-2 h-5 w-auto sm:-top-6 sm:h-6"
+              />
+              <h2 className="m-0 text-right text-[38px] font-semibold uppercase leading-[0.95] tracking-tight text-[#007DE4] sm:text-[52px]">
+                {t.block8.headingRight[0]}
+                <br />
+                {t.block8.headingRight[1]}
+              </h2>
+              <MobileRevealLine
+                src="/images/block-8/vector-151.svg"
+                direction="ltr"
+                delay={0.28}
+                className="mt-1 h-auto w-full"
+              />
+            </div>
           </motion.div>
 
-          {/* Tilted 3D Blue Pill Button + Snow Cap */}
+          {/* Tilted 3D Blue Pill Button + Snow Cap + all CTA sketchy accents */}
           <motion.div
             initial={{ opacity: 0, y: 28, scale: 0.96 }}
             whileInView={{ opacity: 1, y: 0, scale: 1 }}
             viewport={REVEAL_VIEWPORT}
             transition={{ duration: 0.7, delay: 0.1, ease: REVEAL_EASE }}
             style={{ x: frontX, y: frontY }}
-            className="relative mx-auto mt-14 max-w-[520px] sm:mt-16"
+            className="relative mx-auto mt-16 max-w-[520px] sm:mt-20"
           >
+            {/* Left & right sketchy blue accents around CTA button & ski poles */}
+            <MobileRevealLine
+              src="/images/block-8/vector-145.svg"
+              direction="ttb"
+              delay={0.2}
+              className="absolute -left-2 -top-8 z-0 h-14 w-auto"
+            />
+            <MobileRevealLine
+              src="/images/block-8/vector-146.svg"
+              direction="ltr"
+              delay={0.26}
+              className="absolute -left-4 top-8 z-0 h-6 w-auto"
+            />
+            <MobileRevealLine
+              src="/images/block-8/vector-147.svg"
+              direction="btt"
+              delay={0.32}
+              className="absolute -bottom-8 left-4 z-0 h-12 w-auto"
+            />
+            <MobileRevealLine
+              src="/images/block-8/vector-150.svg"
+              direction="ttb"
+              delay={0.36}
+              className="absolute -right-2 -top-6 z-20 h-16 w-auto"
+            />
+
             <button
               type="button"
               onClick={() => {
                 window.location.hash = 'book';
               }}
-              className="group relative flex w-full -rotate-[3deg] cursor-pointer items-center justify-center rounded-[500px] border-[4px] border-[#339df4] px-6 py-7 text-white transition active:scale-[0.98] sm:border-[6px] sm:py-9"
+              className="group relative z-10 flex w-full -rotate-[3deg] cursor-pointer items-center justify-center rounded-[500px] border-[4px] border-[#339df4] px-6 py-7 text-white transition active:scale-[0.98] sm:border-[6px] sm:py-9"
               style={{
                 backgroundImage:
                   'linear-gradient(180deg, rgb(51, 157, 244) 0%, rgb(8, 121, 223) 32%, rgb(0, 113, 213) 59%, rgb(7, 88, 181) 100%)',

@@ -139,8 +139,12 @@ export default function App() {
       isMobile ? 1650 : 3400
     );
     if (isMobile) {
+      const mobilePrefetchTimer = window.setTimeout(() => {
+        loadIPhone3D();
+      }, 250);
       return () => {
         window.clearTimeout(dockTimer);
+        window.clearTimeout(mobilePrefetchTimer);
       };
     }
     // Start downloading 3D chunk + preloading model/textures early during the lightweight SVG loader
