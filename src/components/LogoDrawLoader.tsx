@@ -12,10 +12,12 @@ const MARKER_FILL_PATH =
 
 interface LogoDrawLoaderProps {
   docked: boolean;
+  fast?: boolean;
 }
 
-export function LogoDrawLoader({ docked }: LogoDrawLoaderProps) {
+export function LogoDrawLoader({ docked, fast = false }: LogoDrawLoaderProps) {
   const clipId = useId();
+  const s = fast ? 0.48 : 1;
 
   return (
     <AnimatePresence>
@@ -24,13 +26,13 @@ export function LogoDrawLoader({ docked }: LogoDrawLoaderProps) {
           key="loader-backdrop"
           initial={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
+          transition={{ duration: fast ? 0.55 : 0.9, ease: [0.16, 1, 0.3, 1] }}
           className="fixed inset-0 z-[60] flex h-screen w-screen items-center justify-center bg-white"
         >
           {/* Shared layoutId: seamlessly morphs from center screen directly into the header slot */}
           <motion.div
             layoutId="rento-brand-mark"
-            transition={{ duration: 1.05, ease: [0.16, 1, 0.3, 1] }}
+            transition={{ duration: fast ? 0.65 : 1.05, ease: [0.16, 1, 0.3, 1] }}
             className="w-56 sm:w-72"
           >
             <svg
@@ -58,11 +60,11 @@ export function LogoDrawLoader({ docked }: LogoDrawLoaderProps) {
                   animate={{ pathLength: 1, opacity: 1 }}
                   transition={{
                     pathLength: {
-                      duration: 2.0,
-                      delay: 1.05,
+                      duration: 2.0 * s,
+                      delay: 1.05 * s,
                       ease: [0.25, 0.1, 0.25, 1],
                     },
-                    opacity: { duration: 0.2, delay: 1.05 },
+                    opacity: { duration: 0.2 * s, delay: 1.05 * s },
                   }}
                 />
                 {LOGO_PATHS.map((d, i) => (
@@ -73,8 +75,8 @@ export function LogoDrawLoader({ docked }: LogoDrawLoaderProps) {
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     transition={{
-                      duration: 0.5,
-                      delay: 2.7,
+                      duration: 0.5 * s,
+                      delay: 2.7 * s,
                       ease: [0.25, 0.1, 0.25, 1],
                     }}
                   />
@@ -93,8 +95,8 @@ export function LogoDrawLoader({ docked }: LogoDrawLoaderProps) {
                   initial={{ pathLength: 0 }}
                   animate={{ pathLength: 1 }}
                   transition={{
-                    duration: 1.95,
-                    delay: i * 0.24,
+                    duration: 1.95 * s,
+                    delay: i * 0.24 * s,
                     ease: [0.25, 0.1, 0.25, 1],
                   }}
                 />

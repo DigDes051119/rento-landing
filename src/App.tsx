@@ -133,8 +133,11 @@ export default function App() {
   }, [lang]);
 
   useEffect(() => {
-    // Dock loader logo directly into header pill after drawing completes
-    const dockTimer = window.setTimeout(() => setLogoDocked(true), 3400);
+    // Dock loader logo directly into header pill after drawing completes (faster on mobile)
+    const dockTimer = window.setTimeout(
+      () => setLogoDocked(true),
+      isMobile ? 1650 : 3400
+    );
     if (isMobile) {
       return () => {
         window.clearTimeout(dockTimer);
@@ -238,7 +241,7 @@ export default function App() {
   if (isMobile) {
     return (
       <div className="relative min-h-screen w-full overflow-x-clip bg-white text-slate-900">
-        <LogoDrawLoader docked={logoDocked} />
+        <LogoDrawLoader docked={logoDocked} fast />
         <RealisticSnowfall enabled={snowEnabled} />
         <MobileHeader
           logoDocked={logoDocked}

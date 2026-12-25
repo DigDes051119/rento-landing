@@ -201,28 +201,27 @@ function IPhoneModel({ scrollYProgress, mobileMode = false }: IPhoneModelProps) 
   );
 
   useEffect(() => {
-    screenTexture.colorSpace = THREE.SRGBColorSpace;
-    screenTexture.needsUpdate = true;
-    screenQrTexture.colorSpace = THREE.SRGBColorSpace;
-    screenQrTexture.needsUpdate = true;
-    screenRefundTexture.colorSpace = THREE.SRGBColorSpace;
-    screenRefundTexture.needsUpdate = true;
-    screenBookingTexture.colorSpace = THREE.SRGBColorSpace;
-    screenBookingTexture.needsUpdate = true;
+    const crispTextures = [
+      screenTexture,
+      screenQrTexture,
+      screenRefundTexture,
+      screenBookingTexture,
+      sideLineLeft,
+      sideLineRight,
+      sideLineLeft2,
+      sideLineRight2,
+      stickerHelmet,
+      stickerBoots,
+      stickerSkis,
+      stickerGoggles,
+    ];
+    crispTextures.forEach((tex) => {
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 8;
+      tex.needsUpdate = true;
+    });
     graffitiTexture.colorSpace = THREE.SRGBColorSpace;
     graffitiTexture.needsUpdate = true;
-    sideLineLeft.colorSpace = THREE.SRGBColorSpace;
-    sideLineLeft.needsUpdate = true;
-    sideLineRight.colorSpace = THREE.SRGBColorSpace;
-    sideLineRight.needsUpdate = true;
-    stickerHelmet.colorSpace = THREE.SRGBColorSpace;
-    stickerHelmet.needsUpdate = true;
-    stickerBoots.colorSpace = THREE.SRGBColorSpace;
-    stickerBoots.needsUpdate = true;
-    stickerSkis.colorSpace = THREE.SRGBColorSpace;
-    stickerSkis.needsUpdate = true;
-    stickerGoggles.colorSpace = THREE.SRGBColorSpace;
-    stickerGoggles.needsUpdate = true;
 
     scene.traverse((child) => {
       if ((child as THREE.Mesh).isMesh) {
@@ -309,7 +308,7 @@ function IPhoneModel({ scrollYProgress, mobileMode = false }: IPhoneModelProps) 
           : 1 - Math.pow(-2 * liftT + 2, 3) / 2;
 
       const bobY = Math.sin(t * 1.2) * (0.055 - liftEased * 0.02);
-      const targetScale = 0.88 - liftEased * 0.04;
+      const targetScale = 0.94 - liftEased * 0.04;
       const targetY = enterOffsetY + liftEased * 0.62 + bobY;
 
       groupRef.current.scale.setScalar(
@@ -739,12 +738,14 @@ useTexture.preload([
 interface IPhone3DProps {
   scrollYProgress?: MotionValue<number>;
   mobileMode?: boolean;
+  active?: boolean;
   className?: string;
 }
 
 export function IPhone3D({
   scrollYProgress,
   mobileMode = false,
+  active = true,
   className,
 }: IPhone3DProps) {
   const [canvasActive, setCanvasActive] = useState(true);
@@ -779,12 +780,20 @@ export function IPhone3D({
       }
     >
       <Canvas
-        frameloop={mobileMode || canvasActive ? 'always' : 'never'}
+        frameloop={
+          mobileMode
+            ? active
+              ? 'always'
+              : 'never'
+            : canvasActive
+              ? 'always'
+              : 'never'
+        }
         camera={{
-          position: [0, 0, mobileMode ? 9.2 : 6.6],
+          position: [0, 0, mobileMode ? 8.4 : 6.6],
           fov: mobileMode ? 43 : 42,
         }}
-        dpr={1}
+        dpr={mobileMode ? [1.5, 2] : 1}
         gl={{
           powerPreference: 'high-performance',
           alpha: true,

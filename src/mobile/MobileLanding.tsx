@@ -1,4 +1,4 @@
-import { lazy, memo, Suspense, useId, useRef, useState } from 'react';
+import { lazy, memo, Suspense, useEffect, useId, useRef, useState } from 'react';
 import {
   AnimatePresence,
   motion,
@@ -42,7 +42,7 @@ const EQUIPMENT_ICONS = [
 
 const REVEAL_VIEWPORT = { once: true, amount: 0.16 } as const;
 const REVEAL_EASE = [0.16, 1, 0.3, 1] as const;
-const HERO_START_DELAY = 3.65; // Matches desktop HeroFrame42 start right as loader dissolves
+const HERO_START_DELAY = 1.75; // Starts right as the faster mobile loader dissolves
 
 function buildMarkerZigzag(w: number, h: number, reverse = false) {
   const steps = 6;
@@ -217,6 +217,39 @@ function MobileAdvantagesSection({
 }) {
   const t = TRANSLATIONS[lang];
   const sectionRef = useRef<HTMLElement>(null);
+  const [mount3D, setMount3D] = useState(false);
+  const [is3DVisible, setIs3DVisible] = useState(false);
+
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setMount3D(true);
+      setIs3DVisible(true);
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setMount3D(true);
+          setIs3DVisible(true);
+        } else {
+          setIs3DVisible(false);
+        }
+      },
+      { rootMargin: '450px 0px' }
+    );
+    observer.observe(el);
+
+    // Idle fallback so 3D chunk warms softly after Hero is already visible
+    const idleTimer = window.setTimeout(() => setMount3D(true), 1800);
+
+    return () => {
+      observer.disconnect();
+      window.clearTimeout(idleTimer);
+    };
+  }, []);
+
   const { scrollYProgress } = useScroll({
     target: sectionRef,
     offset: ['start start', 'end end'],
@@ -233,18 +266,21 @@ function MobileAdvantagesSection({
       className="relative z-[40] h-[320vh] w-full scroll-mt-0"
     >
       <div className="sticky top-0 h-[100svh] w-full overflow-hidden">
-        {/* Full-screen real 3D iPhone layer matching desktop choreography (above plastic texture) */}
+        {/* Full-screen real 3D iPhone layer (deferred until near viewport or idle, paused when off-screen) */}
         <motion.div
           className="absolute inset-0 z-10"
           style={{ x: phoneParallaxX, y: phoneParallaxY }}
         >
-          <Suspense fallback={null}>
-            <IPhone3D
-              scrollYProgress={scrollYProgress}
-              mobileMode
-              className="h-full w-full cursor-grab active:cursor-grabbing"
-            />
-          </Suspense>
+          {mount3D && (
+            <Suspense fallback={null}>
+              <IPhone3D
+                scrollYProgress={scrollYProgress}
+                mobileMode
+                active={is3DVisible}
+                className="h-full w-full cursor-grab active:cursor-grabbing"
+              />
+            </Suspense>
+          )}
         </motion.div>
 
         {/* Bottom stage slot for the 3 comic ink-outline -> marker-fill ribbons */}
@@ -264,7 +300,7 @@ function MobileAdvantagesSection({
               accentSrc="/images/block-3/accent-3.svg"
               accentClassName="pointer-events-none absolute -top-5 right-5 z-10 h-7 w-auto sm:-top-6 sm:h-8"
               textWrapClassName="-rotate-[2.5deg]"
-              textAlignClassName="text-left"
+              textAlignClassName="text-center"
               scrollYProgress={scrollYProgress}
               start={0.32}
               end={0.42}
@@ -283,7 +319,7 @@ function MobileAdvantagesSection({
               accentSrc="/images/block-3/accent-2.svg"
               accentClassName="pointer-events-none absolute -bottom-3 left-6 z-10 h-4 w-auto sm:-bottom-3.5 sm:h-5"
               textWrapClassName="rotate-[2deg]"
-              textAlignClassName="text-right"
+              textAlignClassName="text-center"
               scrollYProgress={scrollYProgress}
               start={0.52}
               end={0.62}
@@ -303,7 +339,7 @@ function MobileAdvantagesSection({
               accentSrc="/images/block-3/accent-1.svg"
               accentClassName="pointer-events-none absolute -top-6 left-4 z-10 h-8 w-auto sm:-top-7 sm:h-9"
               textWrapClassName="rotate-[2deg]"
-              textAlignClassName="text-left"
+              textAlignClassName="text-center"
               scrollYProgress={scrollYProgress}
               start={0.72}
               end={0.82}
@@ -357,12 +393,12 @@ export const MobileLanding = memo(function MobileLanding({
               initial={{ scale: 2.1, filter: 'blur(12px)', opacity: 0 }}
               animate={{ scale: 1, filter: 'blur(0px)', opacity: 1 }}
               transition={{
-                duration: 1.6,
-                delay: HERO_START_DELAY + 1.4,
+                duration: 1.2,
+                delay: HERO_START_DELAY + 0.85,
                 ease: REVEAL_EASE,
                 opacity: {
-                  duration: 0.25,
-                  delay: HERO_START_DELAY + 1.4,
+                  duration: 0.22,
+                  delay: HERO_START_DELAY + 0.85,
                   ease: REVEAL_EASE,
                 },
               }}
@@ -371,6 +407,8 @@ export const MobileLanding = memo(function MobileLanding({
               <img
                 src="/images/hero-4-2/hero-person.webp"
                 alt="Rento snowboarder"
+                fetchPriority="high"
+                decoding="async"
                 className="pointer-events-none absolute inset-0 size-full object-cover drop-shadow-[0_20px_30px_rgba(0,125,228,0.12)]"
               />
 
@@ -380,8 +418,8 @@ export const MobileLanding = memo(function MobileLanding({
                 initial={{ opacity: 0, clipPath: 'inset(0 100% 0 0)' }}
                 animate={{ opacity: 1, clipPath: 'inset(0 0% 0 0)' }}
                 transition={{
-                  duration: 0.9,
-                  delay: HERO_START_DELAY + 2.5,
+                  duration: 0.7,
+                  delay: HERO_START_DELAY + 1.55,
                   ease: REVEAL_EASE,
                 }}
                 className="pointer-events-none absolute inset-0 z-10"
@@ -489,7 +527,7 @@ export const MobileLanding = memo(function MobileLanding({
                   initial={{ x: -140, filter: 'blur(10px)', opacity: 0 }}
                   animate={{ x: 0, filter: 'blur(0px)', opacity: 1 }}
                   transition={{
-                    duration: 1.25,
+                    duration: 0.95,
                     delay: HERO_START_DELAY,
                     ease: REVEAL_EASE,
                   }}
@@ -498,11 +536,15 @@ export const MobileLanding = memo(function MobileLanding({
                   <img
                     src="/images/hero-4-2/title-too-kg.webp"
                     alt=""
+                    fetchPriority="high"
+                    decoding="async"
                     className="h-auto w-[42%] object-contain"
                   />
                   <img
                     src="/images/hero-4-2/title-boorloru-kg.webp"
                     alt=""
+                    fetchPriority="high"
+                    decoding="async"
                     className="h-auto w-[55%] object-contain"
                   />
                 </motion.div>
@@ -511,8 +553,8 @@ export const MobileLanding = memo(function MobileLanding({
                   initial={{ y: 110, filter: 'blur(10px)', opacity: 0 }}
                   animate={{ y: 0, filter: 'blur(0px)', opacity: 1 }}
                   transition={{
-                    duration: 1.25,
-                    delay: HERO_START_DELAY + 0.8,
+                    duration: 0.95,
+                    delay: HERO_START_DELAY + 0.5,
                     ease: REVEAL_EASE,
                   }}
                   className="flex w-[94%] items-center justify-between gap-2"
@@ -520,11 +562,15 @@ export const MobileLanding = memo(function MobileLanding({
                   <img
                     src="/images/hero-4-2/title-ashykcha-kg.webp"
                     alt=""
+                    fetchPriority="high"
+                    decoding="async"
                     className="h-auto w-[48%] object-contain"
                   />
                   <img
                     src="/images/hero-4-2/title-ubarasyz-kg.webp"
                     alt=""
+                    fetchPriority="high"
+                    decoding="async"
                     className="h-auto w-[50%] object-contain"
                   />
                 </motion.div>
@@ -535,10 +581,12 @@ export const MobileLanding = memo(function MobileLanding({
                   key="en-hassle"
                   src="/images/hero-4-2/title-hassle-en.webp"
                   alt=""
+                  fetchPriority="high"
+                  decoding="async"
                   initial={{ x: -140, filter: 'blur(10px)', opacity: 0 }}
                   animate={{ x: 0, filter: 'blur(0px)', opacity: 1 }}
                   transition={{
-                    duration: 1.25,
+                    duration: 0.95,
                     delay: HERO_START_DELAY,
                     ease: REVEAL_EASE,
                   }}
@@ -548,11 +596,13 @@ export const MobileLanding = memo(function MobileLanding({
                   key="en-free"
                   src="/images/hero-4-2/title-free-en.webp"
                   alt=""
+                  fetchPriority="high"
+                  decoding="async"
                   initial={{ x: 140, filter: 'blur(10px)', opacity: 0 }}
                   animate={{ x: 0, filter: 'blur(0px)', opacity: 1 }}
                   transition={{
-                    duration: 1.25,
-                    delay: HERO_START_DELAY + 0.4,
+                    duration: 0.95,
+                    delay: HERO_START_DELAY + 0.25,
                     ease: REVEAL_EASE,
                   }}
                   className="h-auto w-[92%] object-contain"
@@ -561,11 +611,13 @@ export const MobileLanding = memo(function MobileLanding({
                   key="en-slopes"
                   src="/images/hero-4-2/title-slopes-en.webp"
                   alt=""
+                  fetchPriority="high"
+                  decoding="async"
                   initial={{ y: 110, filter: 'blur(10px)', opacity: 0 }}
                   animate={{ y: 0, filter: 'blur(0px)', opacity: 1 }}
                   transition={{
-                    duration: 1.25,
-                    delay: HERO_START_DELAY + 0.8,
+                    duration: 0.95,
+                    delay: HERO_START_DELAY + 0.5,
                     ease: REVEAL_EASE,
                   }}
                   className="h-auto w-[92%] object-contain"
@@ -577,10 +629,12 @@ export const MobileLanding = memo(function MobileLanding({
                   key="ru-sklony"
                   src="/images/hero-4-2/text-sklony.webp"
                   alt=""
+                  fetchPriority="high"
+                  decoding="async"
                   initial={{ x: -140, filter: 'blur(10px)', opacity: 0 }}
                   animate={{ x: 0, filter: 'blur(0px)', opacity: 1 }}
                   transition={{
-                    duration: 1.25,
+                    duration: 0.95,
                     delay: HERO_START_DELAY,
                     ease: REVEAL_EASE,
                   }}
@@ -590,11 +644,13 @@ export const MobileLanding = memo(function MobileLanding({
                   key="ru-bez"
                   src="/images/hero-4-2/text-bez-lishney.webp"
                   alt=""
+                  fetchPriority="high"
+                  decoding="async"
                   initial={{ x: 140, filter: 'blur(10px)', opacity: 0 }}
                   animate={{ x: 0, filter: 'blur(0px)', opacity: 1 }}
                   transition={{
-                    duration: 1.25,
-                    delay: HERO_START_DELAY + 0.4,
+                    duration: 0.95,
+                    delay: HERO_START_DELAY + 0.25,
                     ease: REVEAL_EASE,
                   }}
                   className="h-auto w-[92%] object-contain"
@@ -603,11 +659,13 @@ export const MobileLanding = memo(function MobileLanding({
                   key="ru-volokity"
                   src="/images/hero-4-2/text-volokity.webp"
                   alt=""
+                  fetchPriority="high"
+                  decoding="async"
                   initial={{ y: 110, filter: 'blur(10px)', opacity: 0 }}
                   animate={{ y: 0, filter: 'blur(0px)', opacity: 1 }}
                   transition={{
-                    duration: 1.25,
-                    delay: HERO_START_DELAY + 0.8,
+                    duration: 0.95,
+                    delay: HERO_START_DELAY + 0.5,
                     ease: REVEAL_EASE,
                   }}
                   className="h-auto w-[92%] object-contain"
@@ -651,6 +709,8 @@ export const MobileLanding = memo(function MobileLanding({
                     ? 'The old way'
                     : 'Старый формат'
               }
+              loading="lazy"
+              decoding="async"
               className="h-auto w-[92%] max-w-[520px] object-contain"
             />
             <img
@@ -664,6 +724,8 @@ export const MobileLanding = memo(function MobileLanding({
               alt={
                 lang === 'KG' ? 'форматы' : lang === 'EN' ? 'to rent' : 'проката'
               }
+              loading="lazy"
+              decoding="async"
               className="ml-auto h-auto w-[56%] max-w-[300px] object-contain"
             />
           </motion.div>
@@ -785,6 +847,8 @@ export const MobileLanding = memo(function MobileLanding({
                     key={activeStep}
                     src={STEP_IMAGES[activeStep]}
                     alt={t.block5.steps[activeStep].alt}
+                    loading="lazy"
+                    decoding="async"
                     initial={{ opacity: 0, scale: 0.96 }}
                     animate={{ opacity: 1, scale: 1 }}
                     exit={{ opacity: 0, scale: 1.02 }}
@@ -827,6 +891,8 @@ export const MobileLanding = memo(function MobileLanding({
                     ? 'GEAR CATALOG'
                     : 'КАТАЛОГ И КЛАССЫ'
               }
+              loading="lazy"
+              decoding="async"
               className="h-auto w-[92%] max-w-[500px] object-contain"
             />
             <img
@@ -844,6 +910,8 @@ export const MobileLanding = memo(function MobileLanding({
                     ? 'RENTAL TIERS'
                     : 'ИНВЕНТАРЯ'
               }
+              loading="lazy"
+              decoding="async"
               className="ml-auto h-auto w-[62%] max-w-[340px] object-contain"
             />
           </motion.div>
@@ -909,6 +977,8 @@ export const MobileLanding = memo(function MobileLanding({
                   src={EQUIPMENT_ICONS[idx]}
                   alt=""
                   aria-hidden="true"
+                  loading="lazy"
+                  decoding="async"
                   className="h-10 w-10 shrink-0 object-contain"
                 />
                 <div className="min-w-0">
@@ -939,12 +1009,16 @@ export const MobileLanding = memo(function MobileLanding({
             <img
               src="/images/block-7/faq.svg"
               alt="FAQ"
+              loading="lazy"
+              decoding="async"
               className="h-auto w-[220px] sm:w-[300px]"
             />
             <img
               src="/images/block-7/vector-135.svg"
               alt=""
               aria-hidden="true"
+              loading="lazy"
+              decoding="async"
               className="pointer-events-none absolute left-[22%] top-[14%] h-auto w-[34%]"
             />
           </motion.div>
@@ -1058,6 +1132,8 @@ export const MobileLanding = memo(function MobileLanding({
                 src="/images/block-8/snow-cap.svg"
                 alt=""
                 aria-hidden="true"
+                loading="lazy"
+                decoding="async"
                 className="pointer-events-none absolute -top-[18px] left-1/2 w-[92%] -translate-x-1/2 drop-shadow-[0_6px_6px_rgba(16,77,145,0.22)] sm:-top-[26px]"
               />
               <span className="relative z-10 whitespace-nowrap text-[24px] font-semibold uppercase tracking-wide sm:text-[32px]">
@@ -1076,21 +1152,29 @@ export const MobileLanding = memo(function MobileLanding({
           <img
             src="/images/block-8/wave-bg-1.svg"
             alt=""
+            loading="lazy"
+            decoding="async"
             className="absolute bottom-0 left-[-10%] h-auto w-[120%] max-w-none"
           />
           <img
             src="/images/block-8/wave-bg-2.svg"
             alt=""
+            loading="lazy"
+            decoding="async"
             className="absolute bottom-[-8px] left-[-6%] h-auto w-[112%] max-w-none"
           />
           <img
             src="/images/block-8/wave-bg-3.svg"
             alt=""
+            loading="lazy"
+            decoding="async"
             className="absolute bottom-[-14px] left-[-6%] h-auto w-[112%] max-w-none"
           />
           <img
             src="/images/block-8/wave-bg-4.svg"
             alt=""
+            loading="lazy"
+            decoding="async"
             className="absolute bottom-[-18px] left-[-6%] h-auto w-[112%] max-w-none"
           />
         </motion.div>
